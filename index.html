@@ -793,6 +793,20 @@
         .replace(/'/g, "&#39;");
     }
 
+    function getFullSetNum(setNum) {
+      const s = String(setNum || "").trim();
+      if (!s) return "";
+      return s.includes("-") ? s : `${s}-1`;
+    }
+
+    function getBrickEconomyBadgeUrl(setNum) {
+      return `https://www.brickeconomy.com/badge/set/${encodeURIComponent(getFullSetNum(setNum))}.svg`;
+    }
+
+    function getBrickEconomyWidgetUrl(setNum) {
+      return `https://www.brickeconomy.com/widget/set/${encodeURIComponent(getFullSetNum(setNum))}?backcolor=ffffff&labelbackcolor=f1f5f9&chartcolor=dc2626`;
+    }
+
     function getEffectiveMarketValue(entry) {
       if (entry.buildStatus === "Unbuilt (Sealed)") {
         if (entry.sealedPrice != null) return { value: entry.sealedPrice, basis: "Sealed" };
@@ -1261,8 +1275,15 @@
                         </button>
                       </td>
                       <td class="py-3 px-4 text-right whitespace-nowrap">
-                        <div class="font-bold text-slate-900">${formatMoney(valInfo.value)}</div>
-                        <div class="text-[11px] text-slate-500">${valInfo.basis} · Retail ${formatMoney(item.retailPrice)}</div>
+                        ${valInfo.value > 0 ? `
+                          <div class="font-bold text-slate-900">${formatMoney(valInfo.value)}</div>
+                          <div class="text-[11px] text-slate-500">${valInfo.basis} · Retail ${formatMoney(item.retailPrice)}</div>
+                        ` : `
+                          <a href="${escapeHtml(item.brickEconomyUrl)}" target="_blank" rel="noopener noreferrer" class="inline-block" title="Live BrickEconomy Value (updates daily)">
+                            <img src="${escapeHtml(getBrickEconomyBadgeUrl(item.setNum))}" alt="BrickEconomy Live Value" class="h-6 w-auto inline-block rounded" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';" />
+                            <span style="display:none" class="text-xs font-medium text-sky-700 underline">Check Value ↗</span>
+                          </a>
+                        `}
                       </td>
                       <td class="py-3 px-3 text-right whitespace-nowrap">
                         <div class="inline-flex items-center justify-end gap-1.5">
@@ -1301,8 +1322,12 @@
                       </div>
                     </div>
                     <div class="text-right shrink-0">
-                      <div class="text-sm font-extrabold text-slate-900">${formatMoney(valInfo.value)}</div>
-                      <div class="text-[10px] font-medium text-slate-500">${valInfo.basis}</div>
+                      ${valInfo.value > 0 ? `
+                        <div class="text-sm font-extrabold text-slate-900">${formatMoney(valInfo.value)}</div>
+                        <div class="text-[10px] font-medium text-slate-500">${valInfo.basis}</div>
+                      ` : `
+                        <img src="${escapeHtml(getBrickEconomyBadgeUrl(item.setNum))}" alt="Live Value" class="h-5 w-auto rounded" loading="lazy" onerror="this.style.display='none'" />
+                      `}
                     </div>
                   </div>
 
@@ -1459,12 +1484,31 @@
             <div class="flex items-center justify-between gap-2 mb-3">
               <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                 <i data-lucide="bar-chart-3" class="w-4 h-4 text-red-600"></i>
-                BrickEconomy Market &amp; Lifecycle Details
+                Live BrickEconomy Market &amp; Lifecycle Details
               </h3>
               <button id="btnToggleEditMarket" type="button" class="text-xs font-semibold text-sky-700 hover:text-sky-900 inline-flex items-center gap-1">
                 <i data-lucide="${state.editingMarketInModal ? "check" : "pencil"}" class="w-3.5 h-3.5"></i>
-                <span>${state.editingMarketInModal ? "Done Editing" : "Update Market Prices"}</span>
+                <span>${state.editingMarketInModal ? "Done Editing" : "Save Values to Portfolio"}</span>
               </button>
+            </div>
+
+            <!-- Official Free Live BrickEconomy Widget (New, Used, & Price Trend Chart) -->
+            <div class="mb-3 rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+              <div class="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                <span class="font-semibold text-slate-700 inline-flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  Live BrickEconomy Feed (Sealed, Used &amp; Trend)
+                </span>
+                <a href="${escapeHtml(entry.brickEconomyUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline font-medium">Full BrickEconomy Page ↗</a>
+              </div>
+              <div class="p-2 bg-white">
+                <iframe
+                  src="${escapeHtml(getBrickEconomyWidgetUrl(entry.setNum))}"
+                  title="BrickEconomy Live Price Widget"
+                  style="width: 100%; height: 112px; border: 0px transparent;"
+                  loading="lazy"
+                ></iframe>
+              </div>
             </div>
 
             ${state.editingMarketInModal ? `
@@ -1649,7 +1693,7 @@
                           <input type="checkbox" data-toggle-fig="${idx}" ${mf.owned ? "checked" : ""} class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer" title="Toggle minifigure owned/missing" />
                         </td>
                         <td class="py-2.5 px-3">
-                          <div class="font-semibold ${mf.owned ? "text-slate-900" : "text-rose-700 line-through"}">${escapeHtml(mf.name)}</div>
+                          <a href="https://www.brickeconomy.com/search?query=${encodeURIComponent(mf.name)}" target="_blank" rel="noopener noreferrer" class="font-semibold hover:text-sky-700 hover:underline ${mf.owned ? "text-slate-900" : "text-rose-700 line-through"}">${escapeHtml(mf.name)}</a>
                           <div class="text-[11px] font-mono text-slate-400">${escapeHtml(mf.id)}</div>
                         </td>
                         <td class="py-2.5 px-3 whitespace-nowrap">
@@ -1658,7 +1702,7 @@
                             : `<span class="inline-flex items-center text-[11px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">Non-Exclusive</span>`}
                         </td>
                         <td class="py-2.5 px-3 text-right font-bold text-slate-900 whitespace-nowrap">
-                          ${formatMoney(mf.price)}
+                          ${mf.price > 0 ? formatMoney(mf.price) : `<a href="https://www.brickeconomy.com/search?query=${encodeURIComponent(mf.name)}" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-sky-700 hover:underline">Check ↗</a>`}
                         </td>
                         <td class="py-2.5 px-2 text-right">
                           <button type="button" data-remove-fig="${idx}" class="p-1 text-slate-400 hover:text-rose-600 rounded transition" title="Remove minifigure">
