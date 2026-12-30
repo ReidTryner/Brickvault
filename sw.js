@@ -1,4 +1,4 @@
-const CACHE_NAME = "brickvault-gh-v134";
+const CACHE_NAME = "brickvault-gh-v135";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
