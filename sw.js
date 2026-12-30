@@ -1,5 +1,5 @@
-const CACHE_NAME = "brickvault-gh-v1";
-const ASSETS = ["./", "./index.html", "./manifest.json", "./icon.svg"];
+const CACHE_NAME = "brickvault-gh-v3";
+const ASSETS = ["./", "./index.html", "./manifest.json", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -16,7 +16,6 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Network-first: always gets your latest GitHub Pages update when online, falls back to cache offline
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(

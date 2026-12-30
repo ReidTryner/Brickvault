@@ -9,6 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="BrickVault" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -2091,6 +2092,313 @@
     }
 
     window.addEventListener("DOMContentLoaded", init);
+
+    // =========================================================================
+    // 9. FULL 29,000+ LEGO SETS & MINIFIGURES CATALOG (catalog.json + minifigs.json)
+    // =========================================================================
+    const fullDb = {
+      loaded: false,
+      themes: [],
+      sets: [], // [setNum, title, themeIdx, year, pieces, figCount]
+      byBaseNum: new Map(),
+      minifigsPromise: null,
+      minifigsData: null
+    };
+
+    const FEATURED_BY_NUM = new Map(LEGO_CATALOG.map(s => [s.setNum, s]));
+
+    function pickThemeAccent(themeName) {
+      const t = (themeName || "").toLowerCase();
+      if (t.includes("star wars")) return "#334155";
+      if (t.includes("marvel") || t.includes("spider")) return "#DC2626";
+      if (t.includes("harry potter")) return "#7C2D12";
+      if (t.includes("technic") || t.includes("speed")) return "#EA580C";
+      if (t.includes("ideas") || t.includes("city")) return "#1D4ED8";
+      if (t.includes("icons") || t.includes("creator")) return "#0F766E";
+      if (t.includes("ninjago") || t.includes("castle")) return "#B45309";
+      if (t.includes("botanical") || t.includes("minecraft") || t.includes("lord of the rings")) return "#15803D";
+      if (t.includes("friends") || t.includes("disney")) return "#9333EA";
+      return "#475569";
+    }
+
+    async function loadFullCatalog() {
+      const badge = document.getElementById("catalogCountBadge");
+      if (badge) badge.textContent = "Loading full LEGO catalog...";
+      try {
+        const res = await fetch("./catalog.json");
+        if (!res.ok) throw new Error("catalog.json not found");
+        const data = await res.json();
+        fullDb.themes = data.themes || [];
+        fullDb.sets = data.sets || [];
+        for (let i = 0; i < fullDb.sets.length; i++) {
+          const s = fullDb.sets[i];
+          const base = String(s[0]).replace(/-1$/, "");
+          if (!fullDb.byBaseNum.has(s[0])) fullDb.byBaseNum.set(s[0], s);
+          if (!fullDb.byBaseNum.has(base)) fullDb.byBaseNum.set(base, s);
+        }
+        fullDb.loaded = true;
+        if (badge) {
+          badge.textContent = `${fullDb.sets.length.toLocaleString()} LEGO sets ready`;
+          badge.className = "text-[11px] font-semibold text-emerald-800 bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-full self-start sm:self-auto";
+        }
+        const q = document.getElementById("catalogSearchInput").value;
+        if (q && q.trim()) renderCatalogDropdown(q);
+      } catch (err) {
+        if (badge) badge.textContent = `${LEGO_CATALOG.length} featured sets ready`;
+      }
+    }
+
+    function ensureMinifigsLoaded() {
+      if (fullDb.minifigsData) return Promise.resolve(fullDb.minifigsData);
+      if (!fullDb.minifigsPromise) {
+        fullDb.minifigsPromise = fetch("./minifigs.json")
+          .then(r => (r.ok ? r.json() : null))
+          .then(d => { fullDb.minifigsData = d; return d; })
+          .catch(() => null);
+      }
+      return fullDb.minifigsPromise;
+    }
+
+    async function addAnySetByNum(rawSetNum) {
+      const baseNum = String(rawSetNum).replace(/-1$/, "");
+      // Check if we have rich verified BrickEconomy data for this set first
+      const featured = FEATURED_BY_NUM.get(baseNum);
+      if (featured) {
+        addCatalogSetToCollection(featured.setNum);
+        return;
+      }
+
+      const row = fullDb.byBaseNum.get(rawSetNum) || fullDb.byBaseNum.get(baseNum);
+      if (!row) return;
+
+      const [setNumFull, title, themeIdx, year, pieces, figCount] = row;
+      const themeName = fullDb.themes[themeIdx] || "LEGO";
+      const displayNum = String(setNumFull).replace(/-1$/, "");
+      const isOldRetired = year > 0 && year <= 2023;
+
+      // Lazy-load minifigs for this set
+      let minifigures = [];
+      if (figCount > 0) {
+        const mfDb = await ensureMinifigsLoaded();
+        if (mfDb && mfDb.bySet && mfDb.bySet[setNumFull]) {
+          mfDb.bySet[setNumFull].forEach(([figIdx, qty]) => {
+            const fig = mfDb.figs[figIdx];
+            if (!fig) return;
+            const [figId, figName, excl] = fig;
+            const count = Math.max(1, Number(qty) || 1);
+            for (let k = 0; k < count; k++) {
+              minifigures.push({
+                id: count > 1 ? `${figId} (#${k + 1})` : figId,
+                name: figName,
+                exclusive: Boolean(excl),
+                price: 0,
+                owned: true
+              });
+            }
+          });
+        }
+      }
+
+      const entry = createCollectionEntry({
+        setNum: displayNum,
+        title: title,
+        theme: themeName,
+        pieces: pieces,
+        totalMinifigs: figCount || minifigures.length,
+        retailPrice: null,
+        releaseDate: year ? String(year) : "Unknown",
+        retiredDate: isOldRetired ? "Likely Retired (check BrickEconomy)" : "Check BrickEconomy",
+        isRetired: isOldRetired,
+        sealedPrice: null,
+        sealedRange: "Click Update Market Prices",
+        openedPrice: null,
+        openedRange: "Click Update Market Prices",
+        brickEconomyUrl: `https://www.brickeconomy.com/set/${encodeURIComponent(setNumFull)}`,
+        accent: pickThemeAccent(themeName),
+        minifigures: minifigures
+      });
+
+      state.collection.unshift(entry);
+      state.isSampleState = false;
+      saveState();
+      renderAll();
+      showToast(`Added ${displayNum} ${title} (${pieces.toLocaleString()} pcs${minifigures.length ? `, ${minifigures.length} minifigs` : ""})`);
+      document.getElementById("catalogSearchInput").value = "";
+      document.getElementById("btnClearCatalogSearch").classList.add("hidden");
+      document.getElementById("catalogDropdown").classList.add("hidden");
+    }
+
+    // Override renderQuickAddChips so badge keeps showing 29,022 count
+    const _origRenderQuickChips = renderQuickAddChips;
+    renderQuickAddChips = function() {
+      _origRenderQuickChips();
+      if (fullDb.loaded) {
+        const badge = document.getElementById("catalogCountBadge");
+        if (badge) badge.textContent = `${fullDb.sets.length.toLocaleString()} LEGO sets ready`;
+      }
+    };
+
+    // Override renderCatalogDropdown to search ALL 29,022 sets instantaneously!
+    renderCatalogDropdown = function(query) {
+      const dropdown = document.getElementById("catalogDropdown");
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        dropdown.classList.add("hidden");
+        return;
+      }
+
+      const ownedCounts = {};
+      state.collection.forEach(c => {
+        ownedCounts[c.setNum] = (ownedCounts[c.setNum] || 0) + 1;
+      });
+
+      let results = [];
+      if (fullDb.loaded) {
+        const tokens = q.split(/\s+/).filter(Boolean);
+        const exactMatches = [];
+        const prefixMatches = [];
+        const otherMatches = [];
+
+        for (let i = 0; i < fullDb.sets.length; i++) {
+          const row = fullDb.sets[i];
+          const snum = String(row[0]).toLowerCase();
+          const base = snum.replace(/-1$/, "");
+          const title = String(row[1]).toLowerCase();
+          const theme = (fullDb.themes[row[2]] || "").toLowerCase();
+          const year = String(row[3] || "");
+
+          if (base === q || snum === q) {
+            exactMatches.push(row);
+            continue;
+          }
+
+          let ok = true;
+          for (let t = 0; t < tokens.length; t++) {
+            const tok = tokens[t];
+            if (!title.includes(tok) && !snum.includes(tok) && !theme.includes(tok) && year !== tok) {
+              ok = false;
+              break;
+            }
+          }
+          if (!ok) continue;
+
+          if (base.startsWith(q) || title.startsWith(q)) {
+            prefixMatches.push(row);
+          } else {
+            otherMatches.push(row);
+          }
+          if (exactMatches.length + prefixMatches.length + otherMatches.length >= 120) break;
+        }
+
+        const combined = [...exactMatches, ...prefixMatches, ...otherMatches].slice(0, 20);
+        results = combined.map(row => {
+          const base = String(row[0]).replace(/-1$/, "");
+          const feat = FEATURED_BY_NUM.get(base);
+          const themeName = fullDb.themes[row[2]] || "LEGO";
+          return {
+            rawNum: row[0],
+            setNum: base,
+            title: row[1],
+            theme: themeName,
+            year: row[3],
+            pieces: row[4],
+            figCount: row[5],
+            retailPrice: feat ? feat.retailPrice : null,
+            sealedPrice: feat ? feat.sealedPrice : null,
+            accent: feat ? feat.accent : pickThemeAccent(themeName)
+          };
+        });
+      } else {
+        results = LEGO_CATALOG.filter(s =>
+          s.title.toLowerCase().includes(q) ||
+          s.setNum.toLowerCase().includes(q) ||
+          s.theme.toLowerCase().includes(q)
+        ).map(s => ({
+          rawNum: s.setNum,
+          setNum: s.setNum,
+          title: s.title,
+          theme: s.theme,
+          year: s.releaseDate,
+          pieces: s.pieces,
+          figCount: s.totalMinifigs,
+          retailPrice: s.retailPrice,
+          sealedPrice: s.sealedPrice,
+          accent: s.accent
+        }));
+      }
+
+      let html = "";
+      if (results.length > 0) {
+        html += results.map(s => {
+          const count = ownedCounts[s.setNum] || 0;
+          return `
+            <div class="p-3 hover:bg-slate-50 flex items-center justify-between gap-3 transition cursor-pointer" data-add-any="${escapeHtml(s.rawNum)}">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-10 rounded-lg flex items-center justify-center text-white font-mono text-[11px] font-bold shrink-0 shadow-sm px-1 truncate" style="background-color: ${escapeHtml(s.accent)}">
+                  ${escapeHtml(s.setNum)}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(s.title)}</span>
+                    ${count > 0 ? `<span class="text-[10px] font-semibold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full">In Collection (${count})</span>` : ""}
+                  </div>
+                  <div class="text-xs text-slate-500 flex items-center gap-2 flex-wrap mt-0.5">
+                    <span>${escapeHtml(s.theme)}</span>
+                    ${s.year ? `<span>•</span><span>${escapeHtml(s.year)}</span>` : ""}
+                    <span>•</span>
+                    <span>${Number(s.pieces || 0).toLocaleString()} pcs</span>
+                    ${s.figCount > 0 ? `<span>•</span><span>${s.figCount} minifigs</span>` : ""}
+                    ${s.sealedPrice != null ? `<span>•</span><span class="text-slate-700 font-medium">Sealed ${formatMoney(s.sealedPrice)}</span>` : ""}
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>${count > 0 ? "Add Copy" : "Add Set"}</span>
+              </button>
+            </div>
+          `;
+        }).join("");
+      } else {
+        html += `
+          <div class="p-4 text-center text-xs text-slate-500">
+            No catalog match for "<span class="font-semibold text-slate-700">${escapeHtml(query)}</span>".
+          </div>
+        `;
+      }
+
+      const encoded = encodeURIComponent(query.trim());
+      html += `
+        <div class="p-3 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+          <button type="button" id="btnAddCustomFromSearch" class="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-700">
+            <i data-lucide="package-plus" class="w-4 h-4"></i>
+            <span>Add "${escapeHtml(query.trim())}" as Custom Set</span>
+          </button>
+          <a href="https://www.brickeconomy.com/search?query=${encoded}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:text-sky-900">
+            <span>Search BrickEconomy</span>
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          </a>
+        </div>
+      `;
+
+      dropdown.innerHTML = html;
+      dropdown.classList.remove("hidden");
+      if (window.lucide) lucide.createIcons({ nodes: [dropdown] });
+
+      dropdown.querySelectorAll("[data-add-any]").forEach(row => {
+        row.addEventListener("click", () => addAnySetByNum(row.dataset.addAny));
+      });
+
+      const customBtn = document.getElementById("btnAddCustomFromSearch");
+      if (customBtn) {
+        customBtn.addEventListener("click", () => {
+          dropdown.classList.add("hidden");
+          openCustomSetModal(query.trim());
+        });
+      }
+    };
+
+    window.addEventListener("DOMContentLoaded", loadFullCatalog);
     if ("serviceWorker" in navigator && location.protocol === "https:") {
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js").then((reg) => {
