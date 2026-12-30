@@ -734,7 +734,10 @@
         // Pick the most recently saved snapshot; prefer non-sample data if timestamps tie
         candidates.sort((a, b) => (b.savedAt - a.savedAt) || (Number(a.isSampleState) - Number(b.isSampleState)));
         const best = candidates[0];
-        state.collection = best.collection;
+        state.collection = best.collection.map(item => ({
+          ...item,
+          brickEconomyUrl: getBrickEconomySafeUrl(item.setNum, item.brickEconomyUrl)
+        }));
         state.isSampleState = best.isSampleState;
         // Re-sync across all available layers immediately
         saveState();
@@ -799,12 +802,22 @@
       return s.includes("-") ? s : `${s}-1`;
     }
 
+    function getBrickEconomySafeUrl(setNum, existingUrl) {
+      // Keep verified full slug URLs like /set/75192-1/lego-star-wars-millennium-falcon
+      if (existingUrl && /brickeconomy\.com\/set\/[^/]+\/[^/]+/i.test(existingUrl)) {
+        return existingUrl;
+      }
+      const clean = String(setNum || "").replace(/-1$/, "").trim();
+      return `https://www.brickeconomy.com/search?query=${encodeURIComponent(clean)}`;
+    }
+
     function getBrickEconomyBadgeUrl(setNum) {
       return `https://www.brickeconomy.com/badge/set/${encodeURIComponent(getFullSetNum(setNum))}.svg`;
     }
 
     function getBrickEconomyWidgetUrl(setNum) {
-      return `https://www.brickeconomy.com/widget/set/${encodeURIComponent(getFullSetNum(setNum))}?backcolor=ffffff&labelbackcolor=f1f5f9&chartcolor=dc2626`;
+      const mobileParam = window.innerWidth < 640 ? "&chartontop=true&chartwidth=280&chartheight=90" : "";
+      return `https://www.brickeconomy.com/widget/set/${encodeURIComponent(getFullSetNum(setNum))}?backcolor=ffffff&labelbackcolor=f1f5f9&chartcolor=dc2626${mobileParam}`;
     }
 
     function getEffectiveMarketValue(entry) {
@@ -1279,8 +1292,8 @@
                           <div class="font-bold text-slate-900">${formatMoney(valInfo.value)}</div>
                           <div class="text-[11px] text-slate-500">${valInfo.basis} · Retail ${formatMoney(item.retailPrice)}</div>
                         ` : `
-                          <a href="${escapeHtml(item.brickEconomyUrl)}" target="_blank" rel="noopener noreferrer" class="inline-block" title="Live BrickEconomy Value (updates daily)">
-                            <img src="${escapeHtml(getBrickEconomyBadgeUrl(item.setNum))}" alt="BrickEconomy Live Value" class="h-6 w-auto inline-block rounded" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';" />
+                          <a href="${escapeHtml(getBrickEconomySafeUrl(item.setNum, item.brickEconomyUrl))}" target="_blank" rel="noopener noreferrer" class="inline-block" title="Live BrickEconomy Value (updates daily)">
+                            <img src="${escapeHtml(getBrickEconomyBadgeUrl(item.setNum))}" alt="BrickEconomy Live Value" class="h-10 w-auto inline-block rounded-lg border border-slate-200 shadow-sm" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';" />
                             <span style="display:none" class="text-xs font-medium text-sky-700 underline">Check Value ↗</span>
                           </a>
                         `}
@@ -1326,7 +1339,7 @@
                         <div class="text-sm font-extrabold text-slate-900">${formatMoney(valInfo.value)}</div>
                         <div class="text-[10px] font-medium text-slate-500">${valInfo.basis}</div>
                       ` : `
-                        <img src="${escapeHtml(getBrickEconomyBadgeUrl(item.setNum))}" alt="Live Value" class="h-5 w-auto rounded" loading="lazy" onerror="this.style.display='none'" />
+                        <img src="${escapeHtml(getBrickEconomyBadgeUrl(item.setNum))}" alt="Live Value" class="h-9 w-auto rounded-lg border border-slate-200 shadow-sm" loading="lazy" onerror="this.style.display='none'" />
                       `}
                     </div>
                   </div>
@@ -1465,7 +1478,7 @@
             <div class="flex items-center gap-4 text-xs text-white/85 mt-1.5 flex-wrap">
               <span class="inline-flex items-center gap-1"><i data-lucide="blocks" class="w-3.5 h-3.5"></i> ${(entry.pieces || 0).toLocaleString()} Pieces</span>
               <span class="inline-flex items-center gap-1"><i data-lucide="users" class="w-3.5 h-3.5"></i> ${entry.totalMinifigs} Minifigures</span>
-              <a href="${escapeHtml(entry.brickEconomyUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2">
+              <a href="${escapeHtml(getBrickEconomySafeUrl(entry.setNum, entry.brickEconomyUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2">
                 <span>View on BrickEconomy</span>
                 <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
               </a>
@@ -1499,13 +1512,16 @@
                   <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                   Live BrickEconomy Feed (Sealed, Used &amp; Trend)
                 </span>
-                <a href="${escapeHtml(entry.brickEconomyUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline font-medium">Full BrickEconomy Page ↗</a>
+                <a href="${escapeHtml(getBrickEconomySafeUrl(entry.setNum, entry.brickEconomyUrl))}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline font-medium">Full BrickEconomy Page ↗</a>
               </div>
-              <div class="p-2 bg-white">
+              <div class="p-2.5 bg-white space-y-2">
+                <a href="${escapeHtml(getBrickEconomySafeUrl(entry.setNum, entry.brickEconomyUrl))}" target="_blank" rel="noopener noreferrer" class="block">
+                  <img src="${escapeHtml(getBrickEconomyBadgeUrl(entry.setNum))}" alt="BrickEconomy Live Value Badge" class="h-14 w-auto max-w-full rounded-lg" loading="lazy" onerror="this.style.display='none'" />
+                </a>
                 <iframe
                   src="${escapeHtml(getBrickEconomyWidgetUrl(entry.setNum))}"
                   title="BrickEconomy Live Price Widget"
-                  style="width: 100%; height: 112px; border: 0px transparent;"
+                  class="w-full h-44 sm:h-28 border-0"
                   loading="lazy"
                 ></iframe>
               </div>
@@ -1672,7 +1688,7 @@
               <div class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
                 ${entry.totalMinifigs === 0
                   ? "This LEGO set does not include minifigures."
-                  : `No individual minifigures entered yet. Click "Add Minifig" above or check <a href="${escapeHtml(entry.brickEconomyUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 underline">BrickEconomy</a> to add them.`}
+                  : `No individual minifigures entered yet. Click "Add Minifig" above or check <a href="${escapeHtml(getBrickEconomySafeUrl(entry.setNum, entry.brickEconomyUrl))}" target="_blank" rel="noopener noreferrer" class="text-sky-700 underline">BrickEconomy</a> to add them.`}
               </div>
             ` : `
               <div class="rounded-xl border border-slate-200 overflow-hidden">
@@ -1717,7 +1733,7 @@
               ${entry.totalMinifigs > entry.minifigures.length ? `
                 <p class="text-[11px] text-slate-500 mt-2 flex items-center justify-between flex-wrap gap-2">
                   <span>Showing key verified minifigures (${entry.minifigures.length} of ${entry.totalMinifigs} total in set).</span>
-                  <a href="${escapeHtml(entry.brickEconomyUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline font-medium">See full BrickEconomy minifig list ↗</a>
+                  <a href="${escapeHtml(getBrickEconomySafeUrl(entry.setNum, entry.brickEconomyUrl))}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline font-medium">See full BrickEconomy minifig list ↗</a>
                 </p>
               ` : ""}
             `}
@@ -2257,7 +2273,7 @@
         sealedRange: "Click Update Market Prices",
         openedPrice: null,
         openedRange: "Click Update Market Prices",
-        brickEconomyUrl: `https://www.brickeconomy.com/set/${encodeURIComponent(setNumFull)}`,
+        brickEconomyUrl: getBrickEconomySafeUrl(displayNum),
         accent: pickThemeAccent(themeName),
         minifigures: minifigures
       });
