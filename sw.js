@@ -1,4 +1,4 @@
-const CACHE_NAME = "brickvault-gh-v131";
+const CACHE_NAME = "brickvault-gh-v133";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -18,8 +18,9 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const req = new Request(event.request, { cache: "no-store" });
   event.respondWith(
-    fetch(event.request)
+    fetch(req)
       .then((res) => {
         if (res && res.status === 200 && res.type === "basic") {
           const copy = res.clone();
