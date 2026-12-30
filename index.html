@@ -49,7 +49,7 @@
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none">BrickVault <span class="ml-1.5 align-middle text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200 px-1.5 py-0.5 rounded-full">v133</span></h1>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none">BrickVault <span class="ml-1.5 align-middle text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200 px-1.5 py-0.5 rounded-full">v134</span></h1>
             <span class="text-[11px] font-semibold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded-full">BrickEconomy Data</span>
           </div>
           <p class="text-xs text-slate-400 mt-0.5">LEGO Collection, Condition &amp; Market Value Database</p>
@@ -1736,22 +1736,35 @@
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100">
-                    ${entry.minifigures.map((mf, idx) => `
+                    ${entry.minifigures.map((mf, idx) => {
+                      const links = getMinifigLinks(mf, entry);
+                      const displayId = links.blId || mf.id || "";
+                      return `
                       <tr class="${mf.owned ? "bg-white" : "bg-rose-50/40"} hover:bg-slate-50/80 transition">
                         <td class="py-2.5 px-3 text-center">
                           <input type="checkbox" data-toggle-fig="${idx}" ${mf.owned ? "checked" : ""} class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer" title="Toggle minifigure owned/missing" />
                         </td>
                         <td class="py-2.5 px-3">
-                          <a href="https://www.brickeconomy.com/search?query=${encodeURIComponent(mf.name)}" target="_blank" rel="noopener noreferrer" class="font-semibold hover:text-sky-700 hover:underline ${mf.owned ? "text-slate-900" : "text-rose-700 line-through"}">${escapeHtml(mf.name)}</a>
-                          <div class="text-[11px] font-mono text-slate-400">${escapeHtml(mf.id)}</div>
+                          <a href="${escapeHtml(links.brickEconomyUrl)}" target="_blank" rel="noopener noreferrer" class="font-semibold hover:text-sky-700 hover:underline ${mf.owned ? "text-slate-900" : "text-rose-700 line-through"}">${escapeHtml(mf.name)}</a>
+                          <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            ${displayId ? `<span class="font-mono ${links.blId ? "text-sky-700 bg-sky-50 border border-sky-200 px-1.5 py-0.2 rounded font-semibold" : "text-slate-400"}">${escapeHtml(displayId)}</span>` : ""}
+                            <a href="${escapeHtml(links.brickEconomyUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline font-medium" title="Open on BrickEconomy">BE ↗</a>
+                            <span class="text-slate-300">·</span>
+                            <a href="${escapeHtml(links.brickLinkUrl)}" target="_blank" rel="noopener noreferrer" class="text-slate-600 hover:text-sky-700 hover:underline font-medium" title="Open BrickLink Price Guide">BrickLink ↗</a>
+                            <span class="text-slate-300">·</span>
+                            <a href="${escapeHtml(links.ebaySoldUrl)}" target="_blank" rel="noopener noreferrer" class="text-slate-500 hover:text-sky-700 hover:underline" title="View eBay Sold listings">eBay ↗</a>
+                          </div>
                         </td>
                         <td class="py-2.5 px-3 whitespace-nowrap">
                           ${mf.exclusive
                             ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full"><i data-lucide="star" class="w-3 h-3 fill-amber-500 text-amber-600"></i> Exclusive</span>`
                             : `<span class="inline-flex items-center text-[11px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">Non-Exclusive</span>`}
                         </td>
-                        <td class="py-2.5 px-3 text-right font-bold text-slate-900 whitespace-nowrap">
-                          ${mf.price > 0 ? formatMoney(mf.price) : `<a href="https://www.brickeconomy.com/search?query=${encodeURIComponent(mf.name)}" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-sky-700 hover:underline">Check ↗</a>`}
+                        <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                          <div class="inline-flex items-center justify-end gap-1">
+                            <span class="text-xs text-slate-400">$</span>
+                            <input type="number" step="0.01" min="0" data-edit-fig-price="${idx}" value="${mf.price > 0 ? Number(mf.price) : ""}" placeholder="—" aria-label="Minifigure USD value" title="Click to edit minifigure USD value" class="w-20 text-right font-bold text-slate-900 bg-transparent hover:bg-slate-100 focus:bg-white border border-transparent hover:border-slate-200 focus:border-sky-500 rounded px-1.5 py-0.5 text-sm outline-none transition" />
+                          </div>
                         </td>
                         <td class="py-2.5 px-2 text-right">
                           <button type="button" data-remove-fig="${idx}" class="p-1 text-slate-400 hover:text-rose-600 rounded transition" title="Remove minifigure">
@@ -1759,7 +1772,7 @@
                           </button>
                         </td>
                       </tr>
-                    `).join("")}
+                    `; }).join("")}
                   </tbody>
                 </table>
               </div>
@@ -1894,6 +1907,23 @@
             saveState();
             renderAll();
             renderDetailModal();
+          }
+        });
+      });
+
+      panel.querySelectorAll("[data-edit-fig-price]").forEach(inp => {
+        inp.addEventListener("change", () => {
+          const idx = Number(inp.dataset.editFigPrice);
+          if (entry.minifigures[idx]) {
+            const raw = inp.value.trim();
+            const parsed = raw === "" ? 0 : Math.max(0, Number(raw));
+            entry.minifigures[idx].price = Number.isFinite(parsed) ? Math.round(parsed * 100) / 100 : 0;
+            entry.minifigures[idx].userEditedPrice = true;
+            state.isSampleState = false;
+            saveState();
+            renderAll();
+            renderDetailModal();
+            showToast(`Updated ${getCleanMinifigName(entry.minifigures[idx].name)} value`);
           }
         });
       });
@@ -10650,6 +10680,102 @@
       };
     }
 
+    // ── Verified Minifigure Pricing, IDs & Smart Link Resolver (Wave 1: 30 Flagship Star Wars Sets) ──
+    const MINIFIG_DETAILS_BY_SET = {"75409":[{"k":["jango fett"],"id":"sw1406","p":70.91,"u":"https://www.brickeconomy.com/minifig/sw1406/jango-fett"},{"k":["boba fett"],"id":"sw1407","p":6.76,"u":"https://www.brickeconomy.com/minifig/sw1407/young-boba-fett"}],"75397":[{"k":["jabba"],"id":"sw1388","p":60.52,"u":"https://www.brickeconomy.com/minifig/sw1388/jabba-the-hutt"},{"k":["princess leia","leia"],"id":"sw1389","p":65.92,"u":"https://www.brickeconomy.com/minifig/sw1389/princess-leia"},{"k":["max rebo"],"id":"sw0486","p":57.45,"u":"https://www.brickeconomy.com/minifig/sw0486/max-rebo"},{"k":["bib fortuna"],"id":"sw1383","p":20.92,"u":"https://www.brickeconomy.com/minifig/sw1383/bib-fortuna"},{"k":["c-3po"],"id":"sw1201","p":6.04,"u":"https://www.brickeconomy.com/minifig/sw1201/c-3po"},{"k":["gamorrean guard"],"id":"sw1196","p":17.42,"u":"https://www.brickeconomy.com/minifig/sw1196/gamorrean-guard"},{"k":["vizam"],"id":"sw1390","p":28.49,"u":"https://www.brickeconomy.com/minifig/sw1390/vizam"},{"k":["wooof"],"id":"sw1384","p":45.44,"u":"https://www.brickeconomy.com/minifig/sw1384/wooof"},{"k":["kithaba"],"id":"sw1386","p":21.55,"u":"https://www.brickeconomy.com/minifig/sw1386/kithaba"},{"k":["salacious"],"id":"sw1387","p":27.56,"u":"https://www.brickeconomy.com/minifig/sw1387/salacious-b-crumb"},{"k":["r2-d2"],"id":"sw1385","p":9.52,"u":"https://www.brickeconomy.com/minifig/sw1385/r2-d2"}],"75367":[{"k":["captain rex","rex"],"id":"sw1315","p":10,"u":"https://www.brickeconomy.com/minifig/sw1315/clone-trooper-captain-rex"},{"k":["yularen"],"id":"sw1316","p":62,"u":"https://www.brickeconomy.com/minifig/sw1316/admiral-wullf-yularen"}],"75355":[{"k":["luke skywalker","luke"],"id":"sw1267","p":25,"u":"https://www.brickeconomy.com/minifig/sw1267/luke-skywalker"},{"k":["r2-d2"],"id":"sw1202","p":5.01,"u":"https://www.brickeconomy.com/minifig/sw1202/r2-d2"}],"75331":[{"k":["mandalorian","din djarin"],"id":"sw1242","p":48.72,"u":"https://www.brickeconomy.com/minifig/sw1242/the-mandalorian"},{"k":["grogu","the child"],"id":"sw1113","p":3.35,"u":"https://www.brickeconomy.com/minifig/sw1113/the-child"},{"k":["kuiil","kuill"],"id":"sw1244","p":48.68,"u":"https://www.brickeconomy.com/minifig/sw1244/kuiil"},{"k":["mythrol"],"id":"sw1243","p":37.69,"u":"https://www.brickeconomy.com/minifig/sw1243/the-mythrol"}],"75341":[{"k":["c-3po"],"id":"sw1209","p":22,"u":"https://www.brickeconomy.com/minifig/sw1209/c-3po"},{"k":["luke skywalker","luke"],"id":"sw0778","p":6.66,"u":"https://www.brickeconomy.com/minifig/sw0778/luke-skywalker"}],"75309":[{"k":["mace windu"],"id":"sw1165","p":32,"u":"https://www.brickeconomy.com/minifig/sw1165/mace-windu"},{"k":["clone trooper commander","clone commander"],"id":"sw1146","p":8,"u":"https://www.brickeconomy.com/minifig/sw1146/clone-trooper-commander"}],"75313":[{"k":["veers"],"id":"sw1175","p":43,"u":"https://www.brickeconomy.com/minifig/sw1175/general-maximillian-veers"},{"k":["luke skywalker","luke"],"id":"sw1139","p":6,"u":"https://www.brickeconomy.com/minifig/sw1139/luke-skywalker"},{"k":["at-at driver"],"id":"sw1176","p":17,"u":"https://www.brickeconomy.com/minifig/sw1176/at-at-driver"},{"k":["snowtrooper commander"],"id":"sw1177","p":24.1,"u":"https://www.brickeconomy.com/minifig/sw1177/snowtrooper-commande"},{"k":["snowtrooper"],"id":"sw1180","p":5,"u":"https://www.brickeconomy.com/minifig/sw1180/snowtrooper"}],"75357":[{"k":["hera syndulla","hera"],"id":"sw1311","p":32,"u":"https://www.brickeconomy.com/minifig/sw1311/hera-syndulla"},{"k":["jacen syndulla","jacen"],"id":"sw1309","p":13,"u":"https://www.brickeconomy.com/minifig/sw1309/jacen-syndulla"},{"k":["chopper","c1-10p"],"id":"sw1308","p":16,"u":"https://www.brickeconomy.com/minifig/sw1308/astromech-droid"},{"k":["beyta"],"id":"sw1307","p":18,"u":"https://www.brickeconomy.com/minifig/sw1307/lt-beyta"},{"k":["hawkins"],"id":"sw1310","p":12,"u":"https://www.brickeconomy.com/minifig/sw1310/first-officer-hawkins"}],"75419":[{"k":["darth vader"],"id":"sw1249","p":8.21,"u":"https://www.brickeconomy.com/minifig/sw1249/darth-vader"},{"k":["emperor palpatine","palpatine"],"id":"sw1263","p":9.4,"u":"https://www.brickeconomy.com/minifig/sw1263/emperor-palpatine"},{"k":["tarkin"],"id":"sw1471","p":38.19,"u":"https://www.brickeconomy.com/minifig/sw1471/grand-moff-wilhuff-tarkin"},{"k":["hot tub stormtrooper","hot tub"],"id":"sw1479","p":91.54,"u":"https://www.brickeconomy.com/minifig/sw1479/hot-tub-stormtrooper"},{"k":["luke skywalker, stormtrooper","luke stormtrooper"],"id":"sw1460","p":10.53,"u":"https://www.brickeconomy.com/minifig/sw1460/luke-skywalker"},{"k":["luke skywalker, jedi","luke skywalker, black","luke jedi"],"id":"sw1476","p":11.37,"u":"https://www.brickeconomy.com/minifig/sw1476/luke-skywalker"},{"k":["luke skywalker"],"id":"sw1453","p":13.2,"u":"https://www.brickeconomy.com/minifig/sw1453/luke-skywalker"},{"k":["princess leia","leia"],"id":"sw1459","p":13.2,"u":"https://www.brickeconomy.com/minifig/sw1459/princess-leia"},{"k":["han solo, stormtrooper","han solo stormtrooper"],"id":"sw1458","p":8.59,"u":null},{"k":["han solo"],"id":"sw1457","p":15.01,"u":"https://www.brickeconomy.com/minifig/sw1457/han-solo"},{"k":["chewbacca"],"id":"sw0532","p":4.87,"u":"https://www.brickeconomy.com/minifig/sw0532/chewbacca"},{"k":["c-3po"],"id":"sw1201","p":6.04,"u":"https://www.brickeconomy.com/minifig/sw1201/c-3po"},{"k":["r2-d2"],"id":"sw1202","p":5.01,"u":"https://www.brickeconomy.com/minifig/sw1202/r2-d2"},{"k":["krennic"],"id":"sw1482","p":45.58,"u":"https://www.brickeconomy.com/minifig/sw1482/director-orson-callan-krennic"},{"k":["galen erso"],"id":"sw1481","p":71.81,"u":"https://www.brickeconomy.com/minifig/sw1481/galen-erso"},{"k":["imperial dignitary","dignitary"],"id":"sw1477","p":58.72,"u":"https://www.brickeconomy.com/minifig/sw1477/imperial-dignitary"},{"k":["yularen"],"id":"sw1470","p":40.07,"u":"https://www.brickeconomy.com/minifig/sw1470/admiral-wullf-yulare"},{"k":["tagge"],"id":"sw1469","p":36.92,"u":"https://www.brickeconomy.com/minifig/sw1469/general-tagge"},{"k":["motti"],"id":"sw1468","p":36.01,"u":"https://www.brickeconomy.com/minifig/sw1468/admiral-motti"},{"k":["5d6-ra-7","ra-7"],"id":"sw1473","p":30.42,"u":null},{"k":["imperial navy officer"],"id":"sw1465","p":21.35,"u":null},{"k":["obi-wan"],"id":"sw1467","p":20.6,"u":null},{"k":["astromech droid"],"id":"sw1466","p":28.35,"u":null}],"75290":[{"k":["ponda baba"],"id":"sw1124","p":28,"u":"https://www.brickeconomy.com/minifig/sw1124/ponda-baba"},{"k":["evazan"],"id":"sw1125","p":11,"u":"https://www.brickeconomy.com/minifig/sw1125/dr-cornelius-evazan"},{"k":["garindan"],"id":"sw1127","p":41,"u":"https://www.brickeconomy.com/minifig/sw1127/garindan"},{"k":["labria","kardue"],"id":"sw1126","p":26,"u":"https://www.brickeconomy.com/minifig/sw1126/labria"},{"k":["hrchek"],"id":"sw1130","p":17,"u":"https://www.brickeconomy.com/minifig/sw1130/hrchek-kal-fas"},{"k":["kabe"],"id":"sw1129","p":17,"u":"https://www.brickeconomy.com/minifig/sw1129/kabe"},{"k":["momaw nadon"],"id":"sw1128","p":27,"u":"https://www.brickeconomy.com/minifig/sw1128/momaw-nadon"},{"k":["wuher"],"id":"sw0893","p":5.79,"u":"https://www.brickeconomy.com/minifig/sw0893/wuher"},{"k":["greedo"],"id":"sw0898","p":19,"u":"https://www.brickeconomy.com/minifig/sw0898/greedo"},{"k":["obi-wan"],"id":"sw1046","p":12,"u":"https://www.brickeconomy.com/minifig/sw1046/obi-wan-kenobi"},{"k":["luke skywalker"],"id":"sw0778","p":7,"u":"https://www.brickeconomy.com/minifig/sw0778/luke-skywalker"},{"k":["han solo"],"id":"sw0771","p":9,"u":"https://www.brickeconomy.com/minifig/sw0771/han-solo"},{"k":["chewbacca"],"id":"sw0532","p":5,"u":"https://www.brickeconomy.com/minifig/sw0532/chewbacca"},{"k":["c-3po"],"id":"sw0700","p":6,"u":"https://www.brickeconomy.com/minifig/sw0700/c-3po"},{"k":["r2-d2"],"id":"sw1085","p":4,"u":"https://www.brickeconomy.com/minifig/sw1085/r2-d2"},{"k":["bith"],"id":"sw0554","p":9,"u":"https://www.brickeconomy.com/minifig/sw0554/bith-musician"},{"k":["jawa"],"id":"sw0897","p":10,"u":"https://www.brickeconomy.com/minifig/sw0897/jawa"},{"k":["sandtrooper"],"id":"sw1131","p":28,"u":"https://www.brickeconomy.com/minifig/sw1131/sandtrooper"}],"75252":[{"k":["imperial officer"],"id":"sw1043","p":76,"u":"https://www.brickeconomy.com/minifig/sw1043/imperial-officer"},{"k":["imperial crew"],"id":"sw1044","p":59,"u":"https://www.brickeconomy.com/minifig/sw1044/imperial-crew"}],"75222":[{"k":["boba fett"],"id":"sw0977","p":160,"u":"https://www.brickeconomy.com/minifig/sw0977/boba-fett"},{"k":["lando"],"id":"sw0973","p":312,"u":"https://www.brickeconomy.com/minifig/sw0973/lando-calrissian"},{"k":["han solo"],"id":"sw0976","p":358,"u":"https://www.brickeconomy.com/minifig/sw0976/han-solo"},{"k":["princess leia","leia"],"id":"sw0972","p":160,"u":"https://www.brickeconomy.com/minifig/sw0972/princess-leia-bespin"},{"k":["luke skywalker"],"id":"sw0971","p":15,"u":"https://www.brickeconomy.com/minifig/sw0971/luke-skywalker"},{"k":["darth vader"],"id":"sw0636b","p":24,"u":"https://www.brickeconomy.com/minifig/sw0636b/darth-vader"},{"k":["chewbacca"],"id":"sw0532","p":5,"u":"https://www.brickeconomy.com/minifig/sw0532/chewbacca"},{"k":["c-3po"],"id":"sw0700","p":6,"u":"https://www.brickeconomy.com/minifig/sw0700/c-3po"},{"k":["ig-88"],"id":"sw0831a","p":6,"u":"https://www.brickeconomy.com/minifig/sw0831a/ig-88"},{"k":["lobot"],"id":"sw0974","p":54,"u":"https://www.brickeconomy.com/minifig/sw0974/lobot"},{"k":["ugnaught"],"id":"sw0970","p":93,"u":"https://www.brickeconomy.com/minifig/sw0970/ugnaught"},{"k":["cloud car pilot"],"id":"sw0969","p":9,"u":"https://www.brickeconomy.com/minifig/sw0969/cloud-car-pilot"},{"k":["bespin guard"],"id":"sw0762","p":6.81,"u":"https://www.brickeconomy.com/minifig/sw0762/bespin-guard"},{"k":["stormtrooper"],"id":"sw0585","p":10.8,"u":"https://www.brickeconomy.com/minifig/sw0585/stormtrooper"}],"75192":[{"k":["han solo, old","han solo (old"],"id":"sw0675","p":13,"u":"https://www.brickeconomy.com/minifig/sw0675/han-solo"},{"k":["han solo"],"id":"sw0879","p":31,"u":"https://www.brickeconomy.com/minifig/sw0879/han-solo"},{"k":["princess leia","leia"],"id":"sw0878","p":34,"u":"https://www.brickeconomy.com/minifig/sw0878/princess-leia"},{"k":["chewbacca"],"id":"sw0532","p":5,"u":"https://www.brickeconomy.com/minifig/sw0532/chewbacca"},{"k":["c-3po"],"id":"sw0700","p":6,"u":"https://www.brickeconomy.com/minifig/sw0700/c-3po"},{"k":["rey"],"id":"sw0677","p":6,"u":"https://www.brickeconomy.com/minifig/sw0677/rey-dark-tan-tied-robe"},{"k":["finn"],"id":"sw0676","p":4.29,"u":"https://www.brickeconomy.com/minifig/sw0676/finn"},{"k":["bb-8"],"id":"sw0661","p":5,"u":"https://www.brickeconomy.com/minifig/sw0661/bb-8"}],"75181":[{"k":["dutch vander","gold leader","y-wing"],"id":"sw0932","p":82,"u":"https://www.brickeconomy.com/minifig/sw0932/dutch-vander"},{"k":["r2-bhd"],"id":"sw0933","p":115,"u":"https://www.brickeconomy.com/minifig/sw0933/astromech-droid-r2-bhd"}],"75159":[{"k":["tarkin"],"id":"sw0770","p":130,"u":"https://www.brickeconomy.com/minifig/sw0770/grand-moff-wilhuff-tarkin"},{"k":["darth vader"],"id":"sw0636b","p":24,"u":"https://www.brickeconomy.com/minifig/sw0636b/darth-vader"},{"k":["emperor palpatine","palpatine"],"id":"sw0634a","p":19,"u":"https://www.brickeconomy.com/minifig/sw0634a/emperor-palpatine"},{"k":["luke skywalker"],"id":"sw0778","p":7,"u":"https://www.brickeconomy.com/minifig/sw0778/luke-skywalker"},{"k":["han solo, stormtrooper","han solo stormtrooper"],"id":"sw0772","p":16,"u":"https://www.brickeconomy.com/minifig/sw0772/han-solo-stormtrooper"},{"k":["han solo"],"id":"sw0771","p":9,"u":"https://www.brickeconomy.com/minifig/sw0771/han-solo"},{"k":["princess leia","leia"],"id":"sw0779","p":23,"u":"https://www.brickeconomy.com/minifig/sw0779/princess-leia"},{"k":["chewbacca"],"id":"sw0532","p":5,"u":"https://www.brickeconomy.com/minifig/sw0532/chewbacca"},{"k":["obi-wan"],"id":"sw0552","p":15,"u":"https://www.brickeconomy.com/minifig/sw0552/obi-wan-kenobi"},{"k":["c-3po"],"id":"sw0700","p":6,"u":"https://www.brickeconomy.com/minifig/sw0700/c-3po"},{"k":["r2-d2"],"id":"sw0527a","p":4.53,"u":"https://www.brickeconomy.com/minifig/sw0527a/r2-d2"},{"k":["death star droid"],"id":"sw0768","p":42,"u":"https://www.brickeconomy.com/minifig/sw0768/death-star-droid"},{"k":["royal guard"],"id":"sw0521b","p":12,"u":"https://www.brickeconomy.com/minifig/sw0521b/royal-guard"},{"k":["stormtrooper"],"id":"sw0585","p":10.8,"u":"https://www.brickeconomy.com/minifig/sw0585/stormtrooper"},{"k":["death star trooper"],"id":"sw0769","p":11,"u":"https://www.brickeconomy.com/minifig/sw0769/death-star-trooper"},{"k":["imperial navy officer"],"id":"sw0774","p":104.7,"u":null},{"k":["imperial officer"],"id":"sw0775","p":72.57,"u":"https://www.brickeconomy.com/minifig/sw0775"}],"75098":[{"k":["toryn farr"],"id":"sw0726","p":49,"u":"https://www.brickeconomy.com/minifig/sw0726/toryn-farr"},{"k":["wes janson"],"id":"sw0729","p":151.04,"u":"https://www.brickeconomy.com/minifig/sw0729/wes-janson"},{"k":["wedge antilles"],"id":"sw0730","p":34,"u":"https://www.brickeconomy.com/minifig/sw0730/wedge-antilles"},{"k":["k-3po"],"id":"sw0725","p":42,"u":"https://www.brickeconomy.com/minifig/sw0725/k-3po"},{"k":["luke skywalker"],"id":"sw0731","p":86,"u":"https://www.brickeconomy.com/minifig/sw0731/luke-skywalker"},{"k":["han solo"],"id":"sw0727","p":16,"u":"https://www.brickeconomy.com/minifig/sw0727/han-solo"},{"k":["r3-a2"],"id":"sw0724","p":39,"u":"https://www.brickeconomy.com/minifig/sw0724/r3-a2"},{"k":["snowtrooper"],"id":"sw0568","p":10,"u":"https://www.brickeconomy.com/minifig/sw0568/snowtrooper"},{"k":["rebel trooper","hoth rebel"],"id":"sw0736","p":37,"u":"https://www.brickeconomy.com/minifig/sw0736/hoth-rebel-trooper"}],"75060":[{"k":["boba fett"],"id":"sw0610","p":163,"u":"https://www.brickeconomy.com/minifig/sw0610/boba-fett"},{"k":["han solo"],"id":"sw0612","p":10,"u":"https://www.brickeconomy.com/minifig/sw0612/han-solo"},{"k":["bespin guard"],"id":"sw0611","p":14,"u":"https://www.brickeconomy.com/minifig/sw0611/bespin-guard"},{"k":["stormtrooper"],"id":"sw0585","p":10.8,"u":"https://www.brickeconomy.com/minifig/sw0585/stormtrooper"}],"75059":[{"k":["owen lars","uncle owen"],"id":"sw0559","p":126,"u":"https://www.brickeconomy.com/minifig/sw0559/owen-lars"},{"k":["luke skywalker"],"id":"sw0551","p":9,"u":"https://www.brickeconomy.com/minifig/sw0551/luke-skywalker"},{"k":["c-3po"],"id":"sw0561","p":24,"u":"https://www.brickeconomy.com/minifig/sw0561/c-3po"},{"k":["r2-d2"],"id":"sw0527","p":7,"u":"https://www.brickeconomy.com/minifig/sw0527/r2-d2"},{"k":["r5-d4","r5-d8"],"id":"sw0373","p":25,"u":"https://www.brickeconomy.com/minifig/sw0373/r5-d8-r5-d4"},{"k":["jawa"],"id":"sw0590","p":12,"u":"https://www.brickeconomy.com/minifig/sw0590/jawa"},{"k":["gonk droid"],"id":"sw0562","p":44,"u":"https://www.brickeconomy.com/minifig/sw0562/gonk-droid"},{"k":["r2 unit","r1-g4","r2-q2"],"id":"sw0555","p":78,"u":"https://www.brickeconomy.com/minifig/sw0555/r2-unit"}],"75095":[{"k":["tie fighter pilot","tie pilot"],"id":"sw0632","p":77,"u":"https://www.brickeconomy.com/minifig/sw0632/tie-fighter-pilot"}],"10123":[{"k":["boba fett"],"id":"sw0107","p":3370,"u":"https://www.brickeconomy.com/minifig/sw0107/boba-fett"},{"k":["lando"],"id":"sw0105","p":627,"u":"https://www.brickeconomy.com/minifig/sw0105/lando-calrissian"},{"k":["luke skywalker"],"id":"sw0103","p":531,"u":"https://www.brickeconomy.com/minifig/sw0103/luke-skywalker"},{"k":["princess leia","leia"],"id":"sw0104","p":410.7,"u":"https://www.brickeconomy.com/minifig/sw0104/princess-leia"},{"k":["han solo"],"id":"sw0045","p":102,"u":"https://www.brickeconomy.com/minifig/sw0045/han-solo"},{"k":["darth vader"],"id":"sw0004","p":57,"u":"https://www.brickeconomy.com/minifig/sw0004/darth-vader"},{"k":["stormtrooper"],"id":"sw0036","p":16,"u":"https://www.brickeconomy.com/minifig/sw0036/stormtrooper"}],"10236":[{"k":["princess leia","leia"],"id":"sw0504","p":110.08,"u":"https://www.brickeconomy.com/minifig/sw0504/princess-leia"},{"k":["wicket"],"id":"sw0513","p":15,"u":"https://www.brickeconomy.com/minifig/sw0513/wicket"},{"k":["chief chirpa","chirpa"],"id":"sw0236","p":18.11,"u":"https://www.brickeconomy.com/minifig/sw0236/chief-chirpa"},{"k":["logray"],"id":"sw0338","p":16,"u":"https://www.brickeconomy.com/minifig/sw0338/logray"},{"k":["teebo"],"id":"sw0510","p":103,"u":"https://www.brickeconomy.com/minifig/sw0510/teebo"},{"k":["ewok warrior"],"id":"sw0508","p":15,"u":"https://www.brickeconomy.com/minifig/sw0508/ewok-warrior"},{"k":["luke skywalker"],"id":"sw0509","p":39,"u":"https://www.brickeconomy.com/minifig/sw0509/luke-skywalker"},{"k":["han solo"],"id":"sw0451","p":10,"u":"https://www.brickeconomy.com/minifig/sw0451/han-solo"},{"k":["chewbacca"],"id":"sw0011a","p":5.73,"u":"https://www.brickeconomy.com/minifig/sw0011a/chewbacca"},{"k":["c-3po"],"id":"sw0365","p":7.74,"u":"https://www.brickeconomy.com/minifig/sw0365/c-3po"},{"k":["r2-d2"],"id":"sw0512","p":17.8,"u":"https://www.brickeconomy.com/minifig/sw0512/r2-d2"},{"k":["scout trooper"],"id":"sw0505","p":11,"u":"https://www.brickeconomy.com/minifig/sw0505/scout-trooper"},{"k":["stormtrooper"],"id":"sw0366","p":11,"u":"https://www.brickeconomy.com/minifig/sw0366/stormtrooper"},{"k":["rebel commando","rebel trooper in endor"],"id":"sw0511","p":25,"u":"https://www.brickeconomy.com/minifig/sw0511/endor-rebel-commando"}],"10212":[{"k":["darth vader"],"id":"sw0277","p":25,"u":"https://www.brickeconomy.com/minifig/sw0277/darth-vader"},{"k":["luke skywalker"],"id":"sw0292","p":30,"u":"https://www.brickeconomy.com/minifig/sw0292/luke-skywalker"},{"k":["imperial officer"],"id":"sw0293","p":26,"u":"https://www.brickeconomy.com/minifig/sw0293/imperial-officer"},{"k":["shuttle pilot","imperial crew","imperial pilot"],"id":"sw0294","p":33,"u":"https://www.brickeconomy.com/minifig/sw0294/imperial-pilot"},{"k":["stormtrooper"],"id":"sw0188","p":10,"u":"https://www.brickeconomy.com/minifig/sw0188/stormtrooper"}],"10198":[{"k":["princess leia smooth","smooth hair"],"id":"sw0175a","p":509,"u":"https://www.brickeconomy.com/minifig/sw0175a/princess-leia"},{"k":["princess leia","leia"],"id":"sw0175","p":17,"u":"https://www.brickeconomy.com/minifig/sw0175/princess-leia"},{"k":["captain antilles","antilles"],"id":"sw0256","p":97.84,"u":"https://www.brickeconomy.com/minifig/sw0256/captain-antilles"},{"k":["c-3po"],"id":"sw0161a","p":7,"u":"https://www.brickeconomy.com/minifig/sw0161a/c-3po"},{"k":["r2-d2"],"id":"sw0217","p":5.32,"u":"https://www.brickeconomy.com/minifig/sw0217/r2-d2"},{"k":["rebel fleet trooper","rebel trooper"],"id":"sw0187","p":6,"u":"https://www.brickeconomy.com/minifig/sw0187/rebel-fleet-trooperrebel-scout-trooper"}],"10188":[{"k":["tarkin"],"id":"sw0157","p":24.33,"u":"https://www.brickeconomy.com/minifig/sw0157/grand-moff-tarkin"},{"k":["darth vader"],"id":"sw0209","p":27,"u":"https://www.brickeconomy.com/minifig/sw0209/darth-vader"},{"k":["emperor palpatine","palpatine"],"id":"sw0210","p":24,"u":"https://www.brickeconomy.com/minifig/sw0210/emperor-palpatine"},{"k":["luke skywalker, white","luke skywalker tatooine"],"id":"sw0176","p":17,"u":"https://www.brickeconomy.com/minifig/sw0176/luke-skywalker"},{"k":["luke skywalker"],"id":"sw0207","p":21.92,"u":"https://www.brickeconomy.com/minifig/sw0207/luke-skywalker"},{"k":["han solo"],"id":"sw0179a","p":15.88,"u":"https://www.brickeconomy.com/minifig/sw0179a/han-solo"},{"k":["princess leia","leia"],"id":"sw0175b","p":23,"u":"https://www.brickeconomy.com/minifig/sw0175b/princess-leia"},{"k":["chewbacca"],"id":"sw0011a","p":5.73,"u":"https://www.brickeconomy.com/minifig/sw0011a/chewbacca"},{"k":["obi-wan"],"id":"sw0206","p":76.1,"u":"https://www.brickeconomy.com/minifig/sw0206/old-obi-wan-kenobi"},{"k":["c-3po"],"id":"sw0161a","p":7,"u":"https://www.brickeconomy.com/minifig/sw0161a/c-3po"},{"k":["r2-d2"],"id":"sw0217","p":5.32,"u":"https://www.brickeconomy.com/minifig/sw0217/r2-d2"},{"k":["assassin droid"],"id":"sw0215","p":38,"u":"https://www.brickeconomy.com/minifig/sw0215/assassin-droid"},{"k":["royal guard"],"id":"sw0040b","p":12,"u":"https://www.brickeconomy.com/minifig/sw0040b/royal-guard"},{"k":["stormtrooper"],"id":"sw0188","p":10,"u":"https://www.brickeconomy.com/minifig/sw0188/stormtrooper"},{"k":["death star trooper","imperial trooper"],"id":"sw0208a","p":27,"u":"https://www.brickeconomy.com/minifig/sw0208a/imperial-trooper"}],"10179":[{"k":["han solo"],"id":"sw0179","p":13.71,"u":"https://www.brickeconomy.com/minifig/sw0179/han-solo"},{"k":["princess leia","leia"],"id":"sw0175","p":17,"u":"https://www.brickeconomy.com/minifig/sw0175/princess-leia"},{"k":["luke skywalker"],"id":"sw0176","p":17,"u":"https://www.brickeconomy.com/minifig/sw0176/luke-skywalker"},{"k":["obi-wan"],"id":"sw0174","p":52,"u":"https://www.brickeconomy.com/minifig/sw0174/obi-wan-kenobi"},{"k":["chewbacca"],"id":"sw0011a","p":5.73,"u":"https://www.brickeconomy.com/minifig/sw0011a/chewbacca"}],"10178":[{"k":["veers"],"id":"sw0178","p":24,"u":"https://www.brickeconomy.com/minifig/sw0178/general-maximillian-veers"},{"k":["luke skywalker"],"id":"sw0090","p":14,"u":"https://www.brickeconomy.com/minifig/sw0090/luke-skywalker"},{"k":["at-at driver"],"id":"sw0177","p":26,"u":"https://www.brickeconomy.com/minifig/sw0177/at-at-driver"},{"k":["snowtrooper"],"id":"sw0115","p":6,"u":"https://www.brickeconomy.com/minifig/sw0115/snowtrooper"}],"10144":[{"k":["owen lars","uncle owen"],"id":"sw0140","p":80,"u":"https://www.brickeconomy.com/minifig/sw0140/owen-lars"},{"k":["jawa"],"id":"sw0141","p":39,"u":"https://www.brickeconomy.com/minifig/sw0141/jawa"},{"k":["c-3po"],"id":"sw0161a","p":7,"u":"https://www.brickeconomy.com/minifig/sw0161a/c-3po"},{"k":["r2-d2"],"id":"sw0028","p":8.55,"u":"https://www.brickeconomy.com/minifig/sw0028/r2-d2"},{"k":["r5-d4"],"id":"sw0142","p":13.49,"u":"https://www.brickeconomy.com/minifig/sw0142/r5-d4"},{"k":["asp droid"],"id":"sw0145","p":6.21,"u":"https://www.brickeconomy.com/minifig/sw0145/asp-droid"},{"k":["gonk droid"],"id":"sw0073a","p":187,"u":"https://www.brickeconomy.com/minifig/sw0073a/gonk-droid"}],"75021":[{"k":["padme","amidala"],"id":"sw0490","p":98,"u":"https://www.brickeconomy.com/minifig/sw0490/padme-amidala"},{"k":["clone trooper captain","clone captain"],"id":"sw0492","p":92.97,"u":"https://www.brickeconomy.com/minifig/sw0492/clone-trooper-captain"},{"k":["clone pilot"],"id":"sw0491","p":28,"u":"https://www.brickeconomy.com/minifig/sw0491/clone-pilot"},{"k":["anakin"],"id":"sw0488","p":56,"u":"https://www.brickeconomy.com/minifig/sw0488/anakin-skywalker"},{"k":["obi-wan"],"id":"sw0489","p":21,"u":"https://www.brickeconomy.com/minifig/sw0489/obi-wan-kenobi"},{"k":["super battle droid"],"id":"sw0092","p":4,"u":"https://www.brickeconomy.com/minifig/sw0092/super-battle-droid"}],"75019":[{"k":["coleman trebor"],"id":"sw0480","p":65,"u":"https://www.brickeconomy.com/minifig/sw0480/coleman-trebor"},{"k":["mace windu"],"id":"sw0479","p":18,"u":"https://www.brickeconomy.com/minifig/sw0479/mace-windu"},{"k":["clone trooper commander","clone commander"],"id":"sw0481","p":34.35,"u":"https://www.brickeconomy.com/minifig/sw0481/clone-trooper-commander"},{"k":["battle droid commander"],"id":"sw0482","p":15,"u":"https://www.brickeconomy.com/minifig/sw0482/battle-droid-commander"},{"k":["battle droid"],"id":"sw0467","p":11,"u":"https://www.brickeconomy.com/minifig/sw0467/battle-droid-dark-orange"}]};
+
+    function isRealBrickLinkFigId(id) {
+      if (!id) return false;
+      const base = String(id).trim().replace(/\s*\(#\d+\)$/, "");
+      // Rebrickable internal IDs look like fig-013153; BrickLink/BE IDs look like sw0107, sh0123, hp045, njo012a
+      if (/^fig-/i.test(base) || /^custom-/i.test(base)) return false;
+      return /^[a-z]{2,5}\d{2,5}[a-z]?$/i.test(base);
+    }
+
+    function getCleanMinifigName(name) {
+      let s = String(name || "").trim();
+      if (!s) return "";
+      // Strip generic droid prefix like "Astromech Droid, R2-D2, Dual Sided..." -> "R2-D2"
+      s = s.replace(/^(?:astromech|protocol|battle)\s+droid,\s*/i, "");
+      // Take primary character name before first comma (Rebrickable appends long part descriptors after commas)
+      if (s.includes(",")) s = s.split(",")[0].trim();
+      // Drop Rebrickable part-number parentheticals like "(3626b Head)" or "(25128 Body)"
+      s = s.replace(/\s*\([^)]*\d{3,}[^)]*\)/g, "").trim();
+      // If slash-separated aliases exist like "The Mandalorian / Din Djarin", take the cleaner first part
+      if (s.includes(" / ")) s = s.split(" / ")[0].trim();
+      // Normalize common Rebrickable typo
+      if (/^kuill$/i.test(s)) s = "Kuiil";
+      return s || String(name || "").trim();
+    }
+
+    function getMinifigLinks(mf, entry) {
+      const rawId = mf && (mf.blId || mf.id) ? String(mf.blId || mf.id).replace(/\s*\(#\d+\)$/, "") : "";
+      const blId = isRealBrickLinkFigId(rawId) ? rawId.toLowerCase() : "";
+      const cleanName = getCleanMinifigName(mf && mf.name);
+      const baseSetNum = entry && entry.setNum ? String(entry.setNum).replace(/-1$/, "") : "";
+
+      let brickEconomyUrl = "";
+      if (mf && mf.brickEconomyUrl && /^https:\/\/www\.brickeconomy\.com\/minifig\//i.test(mf.brickEconomyUrl)) {
+        brickEconomyUrl = mf.brickEconomyUrl;
+      } else if (blId) {
+        brickEconomyUrl = `https://www.brickeconomy.com/search?query=${encodeURIComponent(blId)}`;
+      } else {
+        brickEconomyUrl = `https://www.brickeconomy.com/search?query=${encodeURIComponent(cleanName || (mf && mf.name) || baseSetNum)}`;
+      }
+
+      const brickLinkUrl = blId
+        ? `https://www.bricklink.com/v2/catalog/catalogitem.page?M=${encodeURIComponent(blId)}#T=P`
+        : `https://www.bricklink.com/v2/search.page?q=${encodeURIComponent((cleanName + (baseSetNum ? " " + baseSetNum : "")).trim())}#T=M`;
+
+      const ebayQuery = `LEGO ${blId ? blId + " " : ""}${cleanName} minifigure`.trim();
+      const ebaySoldUrl = `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(ebayQuery)}&LH_Sold=1&LH_Complete=1`;
+
+      return { brickEconomyUrl, brickLinkUrl, ebaySoldUrl, cleanName, blId };
+    }
+
+    function enrichMinifigsForSet(setNum, minifigures) {
+      if (!Array.isArray(minifigures) || minifigures.length === 0) return false;
+      const baseNum = String(setNum || "").replace(/-1$/, "");
+      const details = MINIFIG_DETAILS_BY_SET[baseNum];
+      const cw = getBrickEconomyData(baseNum);
+      let changed = false;
+
+      minifigures.forEach(mf => {
+        const lower = String(mf.name || "").toLowerCase();
+        if (details) {
+          for (let i = 0; i < details.length; i++) {
+            const rec = details[i];
+            const matched = rec.k.some(alias => lower.includes(alias));
+            if (matched) {
+              if (rec.id && mf.blId !== rec.id) {
+                mf.blId = rec.id;
+                changed = true;
+              }
+              if (rec.u && mf.brickEconomyUrl !== rec.u) {
+                mf.brickEconomyUrl = rec.u;
+                changed = true;
+              }
+              if (rec.p > 0 && !mf.userEditedPrice && (!(mf.price > 0) || mf.price !== rec.p)) {
+                mf.price = rec.p;
+                changed = true;
+              }
+              break;
+            }
+          }
+        }
+        // Fallback to existing set-level figPrices map for other themes/sets
+        if (!(mf.price > 0) && !mf.userEditedPrice && cw && cw.figPrices) {
+          for (const [k, val] of Object.entries(cw.figPrices)) {
+            if (lower.includes(k.toLowerCase()) && Number(val) > 0) {
+              mf.price = Number(val);
+              changed = true;
+              break;
+            }
+          }
+        }
+      });
+      return changed;
+    }
+
     // Backfill any previously saved collection items that had missing prices due to the old schema bug
     function backfillMissingPricesInCollection() {
       if (!state || !Array.isArray(state.collection) || state.collection.length === 0) return;
@@ -10659,6 +10785,11 @@
         if (item.retailPrice != null && toValidPrice(item.retailPrice) == null) { item.retailPrice = null; updated = true; }
         if (item.sealedPrice != null && toValidPrice(item.sealedPrice) == null) { item.sealedPrice = null; updated = true; }
         if (item.openedPrice != null && toValidPrice(item.openedPrice) == null) { item.openedPrice = null; updated = true; }
+        if (Array.isArray(item.minifigures) && item.minifigures.length > 0) {
+          if (enrichMinifigsForSet(item.setNum, item.minifigures)) {
+            updated = true;
+          }
+        }
         const be = getBrickEconomyData(item.setNum);
         if (!be) return;
         if (toValidPrice(item.retailPrice) == null && be.retailPrice != null) { item.retailPrice = be.retailPrice; updated = true; }
@@ -10880,13 +11011,8 @@
       }
 
       const cw = getBrickEconomyData(displayNum);
-      if (cw && cw.figPrices && minifigures.length > 0) {
-        minifigures.forEach(mf => {
-          const lower = mf.name.toLowerCase();
-          for (const [k, val] of Object.entries(cw.figPrices)) {
-            if (lower.includes(k)) { mf.price = val; break; }
-          }
-        });
+      if (minifigures.length > 0) {
+        enrichMinifigsForSet(displayNum, minifigures);
       }
 
       const entry = createCollectionEntry({
