@@ -1,0 +1,2103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BrickVault — LEGO Collection &amp; BrickEconomy Tracker</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BrickVault" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .brick-stud-bg {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.16) 2px, transparent 2px);
+      background-size: 16px 16px;
+    }
+    .modal-backdrop {
+      backdrop-filter: blur(4px);
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation & Brand Header -->
+  <header class="bg-slate-900 text-white brick-stud-bg border-b border-slate-800 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-red-600 flex items-center justify-center shadow-inner border border-red-400/40 shrink-0">
+          <svg viewBox="0 0 32 32" class="w-6 h-6 text-white" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="11" width="24" height="15" rx="2.5" fill="currentColor" fill-opacity="0.95"/>
+            <rect x="7" y="6" width="6" height="5" rx="1.5" fill="#FDE047"/>
+            <rect x="19" y="6" width="6" height="5" rx="1.5" fill="#FDE047"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none">BrickVault</h1>
+            <span class="text-[11px] font-semibold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded-full">BrickEconomy Data</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">LEGO Collection, Condition &amp; Market Value Database</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <span id="saveStatusPill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-400/30" title="Auto-save status">
+          <span id="saveStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span id="saveStatusText">Auto-saved</span>
+        </span>
+        <button id="btnOpenCustomModal" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Custom Set</span>
+        </button>
+        <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm font-medium transition" title="Export to Spreadsheet CSV">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i>
+          <span class="hidden sm:inline">Export CSV</span>
+        </button>
+        <button id="btnExportJson" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm font-medium transition" title="Download Save File (JSON)">
+          <i data-lucide="save" class="w-4 h-4 text-sky-400"></i>
+          <span class="hidden sm:inline">Save File</span>
+        </button>
+        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm font-medium transition cursor-pointer" title="Load Save File (JSON)">
+          <i data-lucide="upload" class="w-4 h-4 text-amber-400"></i>
+          <span class="hidden sm:inline">Load File</span>
+          <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+
+    <!-- Quick-Add Catalog Search Panel -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="search" class="w-4 h-4 text-red-600"></i>
+            Search &amp; Auto-Add LEGO Set
+          </h2>
+          <p class="text-xs text-slate-500">Type a set title (e.g., <span class="font-medium text-slate-700">Millennium Falcon</span>, <span class="font-medium text-slate-700">Rivendell</span>, <span class="font-medium text-slate-700">Hogwarts</span>) or set number to add it with BrickEconomy market &amp; minifigure data.</p>
+        </div>
+        <span id="catalogCountBadge" class="text-[11px] font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full self-start sm:self-auto"></span>
+      </div>
+
+      <div class="relative" id="catalogSearchContainer">
+        <div class="relative flex items-center">
+          <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-3.5 pointer-events-none"></i>
+          <input
+            id="catalogSearchInput"
+            type="text"
+            autocomplete="off"
+            placeholder="Search LEGO sets by title, set #, or theme to add to your collection..."
+            class="w-full pl-11 pr-24 py-3 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-red-500 focus:ring-4 focus:ring-red-500/10 outline-none text-sm transition"
+          />
+          <button id="btnClearCatalogSearch" type="button" class="hidden absolute right-3 text-xs font-medium text-slate-400 hover:text-slate-700 px-2 py-1 rounded">
+            Clear
+          </button>
+        </div>
+
+        <!-- Autocomplete Results Dropdown -->
+        <div id="catalogDropdown" class="hidden absolute left-0 right-0 mt-2 bg-white rounded-xl border border-slate-200 shadow-xl z-40 max-h-96 overflow-y-auto divide-y divide-slate-100">
+        </div>
+      </div>
+
+      <!-- Quick Starter Chips -->
+      <div class="mt-3 flex items-center gap-2 flex-wrap">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Quick Add:</span>
+        <div id="quickAddChips" class="flex items-center gap-1.5 flex-wrap"></div>
+      </div>
+    </section>
+
+    <!-- Portfolio KPI Summary Bar -->
+    <section id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <!-- Populated dynamically -->
+    </section>
+
+    <!-- Sample Data Banner (shown only if default sample sets are untouched) -->
+    <div id="sampleBanner" class="hidden bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+      <div class="flex items-center gap-2">
+        <i data-lucide="sparkles" class="w-4 h-4 text-amber-600 shrink-0"></i>
+        <span>Pre-loaded with 3 starter sets so you can explore the condition controls and BrickEconomy details right away. Click any set row to inspect its market value &amp; minifigures.</span>
+      </div>
+      <button id="btnClearSampleData" type="button" class="font-semibold text-amber-800 hover:text-amber-950 underline underline-offset-2 shrink-0">
+        Clear Starter Sets
+      </button>
+    </div>
+
+    <!-- Collection Database Controls & View -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <!-- Filter & Sort Toolbar -->
+      <div class="p-4 border-b border-slate-200 bg-slate-50/60 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1">
+          <div class="relative flex-1 min-w-[180px] max-w-xs">
+            <i data-lucide="filter" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="filterCollectionSearch" type="text" placeholder="Filter my collection..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:border-red-500 focus:ring-2 focus:ring-red-500/10 outline-none" />
+          </div>
+
+          <select id="filterBuildStatus" class="px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white text-slate-700 focus:border-red-500 outline-none">
+            <option value="all">All Build Statuses</option>
+            <option value="Built">Built</option>
+            <option value="Unbuilt (Sealed)">Unbuilt (Sealed)</option>
+            <option value="Unbuilt (Opened)">Unbuilt (Opened)</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Disassembled">Disassembled</option>
+          </select>
+
+          <select id="filterCondition" class="px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white text-slate-700 focus:border-red-500 outline-none">
+            <option value="all">All Conditions</option>
+            <option value="complete">100% Complete</option>
+            <option value="missing_pieces">Missing Pieces / Incomplete</option>
+            <option value="missing_box">Missing Box</option>
+            <option value="missing_instructions">Missing Instructions</option>
+            <option value="missing_any">Any Issue (Parts / Box / Manual)</option>
+          </select>
+
+          <select id="sortCollection" class="px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white text-slate-700 focus:border-red-500 outline-none">
+            <option value="added_desc">Sort: Recently Added</option>
+            <option value="value_desc">Sort: Market Value (High → Low)</option>
+            <option value="pieces_desc">Sort: Piece Count (High → Low)</option>
+            <option value="setnum_asc">Sort: Set Number</option>
+            <option value="title_asc">Sort: Title (A → Z)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between sm:justify-end gap-2">
+          <span id="visibleCountLabel" class="text-xs font-medium text-slate-500"></span>
+          <div class="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+            <button id="btnViewTable" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition">
+              <i data-lucide="table-2" class="w-3.5 h-3.5"></i>
+              <span>Table</span>
+            </button>
+            <button id="btnViewCards" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition">
+              <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+              <span>Cards</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collection Content Area -->
+      <div id="collectionContainer">
+        <!-- Rendered dynamically as Table or Card Grid -->
+      </div>
+    </section>
+  </main>
+
+  <!-- Set Detail & BrickEconomy Modal -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 overflow-y-auto modal-backdrop bg-slate-900/55 flex items-start sm:items-center justify-center p-3 sm:p-6">
+    <div id="detailModalPanel" class="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- Add Custom Set Modal -->
+  <div id="customSetModal" class="hidden fixed inset-0 z-50 overflow-y-auto modal-backdrop bg-slate-900/55 flex items-start sm:items-center justify-center p-3 sm:p-6">
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center">
+            <i data-lucide="package-plus" class="w-4 h-4 text-white"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold leading-tight">Add Custom LEGO Set</h3>
+            <p class="text-xs text-slate-400">Add any set with your own condition &amp; BrickEconomy pricing</p>
+          </div>
+        </div>
+        <button id="btnCloseCustomModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="customSetForm" class="p-5 space-y-4">
+        <div class="bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900">
+          <span>Need exact piece count, retail price, or minifigs?</span>
+          <a id="customBrickEconomyLookup" href="https://www.brickeconomy.com/search" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-sky-700 hover:text-sky-900 underline underline-offset-2">
+            <span>Look up on BrickEconomy</span>
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Set Number *</label>
+            <input id="customSetNum" required type="text" placeholder="e.g. 75331" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-red-500 outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Set Title *</label>
+            <input id="customSetTitle" required type="text" placeholder="e.g. The Razor Crest" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-red-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="col-span-2 sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Theme</label>
+            <input id="customSetTheme" type="text" placeholder="e.g. Star Wars" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-red-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Piece Count *</label>
+            <input id="customSetPieces" required type="number" min="1" placeholder="e.g. 6187" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-red-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Total Minifigs</label>
+            <input id="customSetMinifigCount" type="number" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-red-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Original Retail ($)</label>
+            <input id="customRetailPrice" type="number" step="0.01" min="0" placeholder="599.99" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-red-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">New / Sealed Value ($)</label>
+            <input id="customSealedPrice" type="number" step="0.01" min="0" placeholder="650.00" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-red-500 outline-none" />
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Used / Opened Value ($)</label>
+            <input id="customOpenedPrice" type="number" step="0.01" min="0" placeholder="520.00" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-red-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Release Date</label>
+            <input id="customReleaseDate" type="text" placeholder="e.g. October 2022" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-red-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Retirement Status / Date</label>
+            <input id="customRetiredDate" type="text" placeholder="e.g. Active or Dec 2025" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-red-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="border-t border-slate-200 pt-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Initial Condition</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 items-center">
+            <select id="customBuildStatus" class="px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white">
+              <option value="Built">Built</option>
+              <option value="Unbuilt (Sealed)">Unbuilt (Sealed)</option>
+              <option value="Unbuilt (Opened)">Unbuilt (Opened)</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Disassembled">Disassembled</option>
+            </select>
+            <select id="customCompleteness" class="px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white">
+              <option value="Complete">Complete (100%)</option>
+              <option value="Missing Pieces">Missing Pieces</option>
+              <option value="Incomplete">Incomplete / Partial</option>
+            </select>
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input id="customHasBox" type="checkbox" checked class="w-4 h-4 rounded text-red-600 focus:ring-red-500" />
+              <span>Have Box</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input id="customHasInstructions" type="checkbox" checked class="w-4 h-4 rounded text-red-600 focus:ring-red-500" />
+              <span>Have Instructions</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button id="btnCancelCustomModal" type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-500 text-white transition shadow-sm">Add to Collection</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- In-Page Confirm Dialog Modal -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-[60] modal-backdrop bg-slate-900/55 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Confirm Action</h3>
+          <p id="confirmMessage" class="text-sm text-slate-600 mt-1"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btnConfirmCancel" type="button" class="px-3.5 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Cancel</button>
+        <button id="btnConfirmOk" type="button" class="px-3.5 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-500 text-white transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. VERIFIED BRICKECONOMY CATALOG DATA (Tool-Verified Dec 2026)
+    // =========================================================================
+    const LEGO_CATALOG = [
+      {
+        setNum: "75192",
+        title: "Millennium Falcon",
+        theme: "Star Wars · UCS",
+        pieces: 7541,
+        totalMinifigs: 8,
+        retailPrice: 849.99,
+        releaseDate: "October 2017",
+        retiredDate: "Retiring Soon (Exclusive)",
+        isRetired: false,
+        sealedPrice: 913,
+        sealedRange: "$850 – $1,000",
+        openedPrice: 745,
+        openedRange: "Good condition avg.",
+        brickEconomyUrl: "https://www.brickeconomy.com/set/75192-1/lego-star-wars-millennium-falcon",
+        accent: "#334155",
+        minifigures: [
+          { id: "sw0878", name: "Princess Leia (White Hoth Outfit)", exclusive: true, price: 34 },
+          { id: "sw0879", name: "Han Solo", exclusive: true, price: 31 },
+          { id: "sw0676", name: "Finn", exclusive: false, price: 4 }
+        ]
+      },
+      {
+        setNum: "75313",
+        title: "AT-AT",
+        theme: "Star Wars · UCS",
+        pieces: 6785,
+        totalMinifigs: 9,
+        retailPrice: 849.99,
+        releaseDate: "November 2021",
+        retiredDate: "November 2024",
+        isRetired: true,
+        sealedPrice: 1505,
+        sealedRange: "$1,400 – $1,600",
+        openedPrice: 1188,
+        openedRange: "$1,045 – $1,330",
+        brickEconomyUrl: "https://www.brickeconomy.com/set/75313-1/lego-star-wars-at-at",
+        accent: "#475569",
+        minifigures: [
+          { id: "sw1177", name: "Snowtrooper Commander (Printed Legs)", exclusive: true, price: 24 },
+          { id: "sw1176", name: "AT-AT Driver (Female, Dark Red Logo)", exclusive: true, price: 17 },
+          { id: "sw1104", name: "AT-AT Driver", exclusive: false, price: 7 }
+        ]
+      },
+      {
+        setNum: "10305",
+        title: "Lion Knights' Castle",
+        theme: "Icons · Castle",
+        pieces: 4514,
+        totalMinifigs: 22,
+        retailPrice: 399.99,
+        releaseDate: "2022",
+        retiredDate: "November 2025",
+        isRetired: true,
+        sealedPrice: 566,
+        sealedRange: "$549 – $600",
+        openedPrice: 557,
+        openedRange: "$487 – $627",
+        brickEconomyUrl: "https://www.brickeconomy.com/set/10305-1/lego-lion-knights-castle",
+        accent: "#B45309",
+        minifigures: [
+          { id: "cas571", name: "Forestman (Green Hat & Red Feather)", exclusive: true, price: 9 },
+          { id: "cas566", name: "Lion Knight (Flat Silver Armor)", exclusive: true, price: 6 }
+        ]
+      },
+      {
+        setNum: "76178",
+        title: "Daily Bugle",
+        theme: "Marvel · Spider-Man",
+        pieces: 3772,
+        totalMinifigs: 25,
+        retailPrice: 349.99,
+        releaseDate: "2021",
+        retiredDate: "November 2025",
+        isRetired: true,
+        sealedPrice: 600,
+        sealedRange: "$562 – $620",
+        openedPrice: 511,
+        openedRange: "$451 – $571",
+        brickEconomyUrl: "https://www.brickeconomy.com/set/76178-1/lego-spider-man-daily-bugle",
+        accent: "#DC2626",
+        minifigures: [
+          { id: "sh722", name: "The Punisher", exclusive: true, price: 68 },
+          { id: "sh724", name: "Daredevil", exclusive: true, price: 58 },
+          { id: "sh715", name: "Black Cat", exclusive: true, price: 23 },
+          { id: "sh727", name: "Dr. Octopus (Dark Green Suit)", exclusive: true, price: 13 }
+        ]
+      },
+      {
+        setNum: "21325",
+        title: "Medieval Blacksmith",
+        theme: "Ideas",
+        pieces: 2164,
+        totalMinifigs: 4,
+        retailPrice: 179.99,
+        releaseDate: "2021",
+        retiredDate: "December 2023",
+        isRetired: true,
+        sealedPrice: 197,
+        sealedRange: "$188 – $200",
+        openedPrice: 198,
+        openedRange: "$174 – $222",
+        brickEconomyUrl: "https://www.brickeconomy.com/set/21325-1/lego-ideas-medieval-blacksmith",
+        accent: "#1D4ED8",
+        minifigures: [
+          { id: "idea084", name: "Black Falcon (Female, Pearl Dark Gray Armor)", exclusive: true, price: 8 },
+          { id: "idea085", name: "Black Falcon (Male, Pearl Dark Gray Armor)", exclusive: true, price: 8 },
+          { id: "idea082", name: "Blacksmith (Reddish Brown Apron)", exclusive: true, price: 6 },
+          { id: "idea083", name: "Huntress", exclusive: true, price: 6 }
+        ]
+      },
+      {
+        setNum: "71043",
+        title: "Hogwarts Castle",
+        theme: "Harry Potter",
+        pieces: 6020,
+        totalMinifigs: 28,
+        retailPrice: 469.99,
+        releaseDate: "September 2018",
+        retiredDate: "Active at Retail",
+        isRetired: false,
+        sealedPrice: 470,
+        sealedRange: "At retail",
+        openedPrice: 390,
+        openedRange: "Used average",
+        brickEconomyUrl: "https://www.brickeconomy.com/set/71043-1/lego-harry-potter-hogwarts-castle",
+        accent: "#7C2D12",
+        minifigures: [
+          { id: "hp159", name: "Godric Gryffindor", exclusive: true, price: 28 },
+          { id: "hp161", name: "Salazar Slytherin", exclusive: true, price: 25 },
+          { id: "hp160", name: "Helga Hufflepuff", exclusive: true, price: 19 },
+          { id: "90398pb037", name: "Slytherin Student Statuette", exclusive: true, price: 2 },
+          { id: "90398pb029", name: "Gryffindor Student Statuette", exclusive: true, price: 1 }
+        ]
+      },
+      {
+        setNum: "10294",
+        title: "Titanic",
+        theme: "Icons",
+        pieces: 9090,
+        totalMinifigs: 0,
+        retailPrice: 679.99,
+        releaseDate: "November 2021",
+        retiredDate: "Active at Retail",
+        isRetired: false,
+        sealedPrice: 907,
+        sealedRange: "BrickEconomy est.",
+        openedPrice: null,
+        openedRange: "Not listed — click Edit to add",
+        brickEconomyUrl: "https://www.brickeconomy.com/set/10294-1/lego-icons-titanic",
+        accent: "#0F766E",
+        minifigures: []
+      },
+      {
+        setNum: "10316",
+        title: "The Lord of the Rings: Rivendell",
+        theme: "Icons · Licensed",
+        pieces: 6167,
+        totalMinifigs: 15,
+        retailPrice: 499.99,
+        releaseDate: "2023",
+        retiredDate: "Projected End of 2026",
+        isRetired: false,
+        sealedPrice: 425,
+        sealedRange: "Secondary est.",
+        openedPrice: 415,
+        openedRange: "Used average",
+        brickEconomyUrl: "https://www.brickeconomy.com/set/10316-1/lego",
+        accent: "#15803D",
+        minifigures: [
+          { id: "lor122", name: "Rivendell Elf (Male, Dark Bluish Gray)", exclusive: true, price: 16 },
+          { id: "lor120", name: "Rivendell Elf (Female, Dark Bluish Gray Robe)", exclusive: true, price: 16 },
+          { id: "lor115", name: "Elf Statue", exclusive: true, price: 5 }
+        ]
+      }
+    ];
+
+    const STORAGE_KEY = "brickvault_collection_v1";
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      collection: [],
+      isSampleState: false,
+      storagePersistent: false,
+      lastRemoved: null,
+      viewMode: "table", // 'table' | 'cards'
+      filters: {
+        search: "",
+        buildStatus: "all",
+        condition: "all",
+        sort: "added_desc"
+      },
+      activeDetailId: null,
+      editingMarketInModal: false,
+      confirmCallback: null
+    };
+
+    function createCollectionEntry(catalogItem, overrides = {}) {
+      const uid = "set_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+      return {
+        id: overrides.id || uid,
+        setNum: catalogItem.setNum,
+        title: catalogItem.title,
+        theme: catalogItem.theme || "Custom",
+        pieces: Number(catalogItem.pieces) || 0,
+        totalMinifigs: Number(catalogItem.totalMinifigs) || (catalogItem.minifigures ? catalogItem.minifigures.length : 0),
+        retailPrice: catalogItem.retailPrice != null && catalogItem.retailPrice !== "" ? Number(catalogItem.retailPrice) : null,
+        releaseDate: catalogItem.releaseDate || "Unknown",
+        retiredDate: catalogItem.retiredDate || "Unknown",
+        isRetired: Boolean(catalogItem.isRetired),
+        sealedPrice: catalogItem.sealedPrice != null && catalogItem.sealedPrice !== "" ? Number(catalogItem.sealedPrice) : null,
+        sealedRange: catalogItem.sealedRange || "",
+        openedPrice: catalogItem.openedPrice != null && catalogItem.openedPrice !== "" ? Number(catalogItem.openedPrice) : null,
+        openedRange: catalogItem.openedRange || "",
+        brickEconomyUrl: catalogItem.brickEconomyUrl || `https://www.brickeconomy.com/search?query=${encodeURIComponent(catalogItem.setNum + " " + catalogItem.title)}`,
+        accent: catalogItem.accent || "#DC2626",
+        // User-tracked condition fields
+        buildStatus: overrides.buildStatus || "Built",
+        completeness: overrides.completeness || "Complete",
+        missingPiecesNote: overrides.missingPiecesNote || "",
+        hasBox: overrides.hasBox !== undefined ? overrides.hasBox : true,
+        hasInstructions: overrides.hasInstructions !== undefined ? overrides.hasInstructions : true,
+        paidPrice: overrides.paidPrice != null ? overrides.paidPrice : null,
+        notes: overrides.notes || "",
+        addedAt: overrides.addedAt || Date.now(),
+        minifigures: (catalogItem.minifigures || []).map((mf, idx) => ({
+          id: mf.id || `fig_${idx + 1}`,
+          name: mf.name,
+          exclusive: Boolean(mf.exclusive),
+          price: Number(mf.price) || 0,
+          owned: overrides.minifigOwnedMap && overrides.minifigOwnedMap[mf.id] !== undefined ? overrides.minifigOwnedMap[mf.id] : true
+        }))
+      };
+    }
+
+    function buildStarterCollection() {
+      const blacksmith = LEGO_CATALOG.find(s => s.setNum === "21325");
+      const bugle = LEGO_CATALOG.find(s => s.setNum === "76178");
+      const atat = LEGO_CATALOG.find(s => s.setNum === "75313");
+      const now = Date.now();
+      return [
+        createCollectionEntry(blacksmith, {
+          id: "starter_21325",
+          buildStatus: "Built",
+          completeness: "Complete",
+          hasBox: true,
+          hasInstructions: true,
+          paidPrice: 179.99,
+          notes: "Displayed on living room shelf. All 4 minifigs complete.",
+          addedAt: now - 3000
+        }),
+        createCollectionEntry(bugle, {
+          id: "starter_76178",
+          buildStatus: "Built",
+          completeness: "Missing Pieces",
+          missingPiecesNote: "Missing 2x trans-clear window panes & rooftop antenna",
+          hasBox: false,
+          hasInstructions: true,
+          paidPrice: 349.99,
+          notes: "Box recycled; instructions stored in binder.",
+          addedAt: now - 2000
+        }),
+        createCollectionEntry(atat, {
+          id: "starter_75313",
+          buildStatus: "Unbuilt (Sealed)",
+          completeness: "Complete",
+          hasBox: true,
+          hasInstructions: true,
+          paidPrice: 849.99,
+          notes: "Factory sealed in brown LEGO shipper box.",
+          addedAt: now - 1000
+        })
+      ];
+    }
+
+    const WINDOW_NAME_PREFIX = "BRICKVAULT_V1::";
+
+    function tryParseSavedPayload(raw) {
+      if (!raw || typeof raw !== "string") return null;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.collection)) {
+          return {
+            collection: parsed.collection,
+            isSampleState: Boolean(parsed.isSampleState),
+            savedAt: Number(parsed.savedAt) || 0
+          };
+        }
+      } catch (err) {
+        return null;
+      }
+      return null;
+    }
+
+    function readHashState() {
+      try {
+        const h = window.location.hash || "";
+        if (h.startsWith("#bv=")) {
+          const decoded = decodeURIComponent(atob(h.slice(4)));
+          return tryParseSavedPayload(decoded);
+        }
+      } catch (err) {
+        // Ignore invalid hash
+      }
+      return null;
+    }
+
+    function writeHashState(serialized) {
+      try {
+        if (serialized.length < 24000) {
+          const encoded = "#bv=" + btoa(encodeURIComponent(serialized));
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, "", encoded);
+          } else {
+            window.location.hash = encoded;
+          }
+        }
+      } catch (err) {
+        // Ignore if history API is restricted
+      }
+    }
+
+    function updateSaveStatusUI(persisted) {
+      const pill = document.getElementById("saveStatusPill");
+      const dot = document.getElementById("saveStatusDot");
+      const text = document.getElementById("saveStatusText");
+      if (!pill || !dot || !text) return;
+      if (persisted) {
+        pill.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-400/30";
+        dot.className = "w-1.5 h-1.5 rounded-full bg-emerald-400";
+        text.textContent = "Auto-saved";
+        pill.title = "Your collection is saved in browser storage automatically.";
+      } else {
+        pill.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-400/30";
+        dot.className = "w-1.5 h-1.5 rounded-full bg-amber-400";
+        text.textContent = "Use Save File";
+        pill.title = "Browser storage is restricted in this view. Click Save File to keep a permanent copy.";
+      }
+    }
+
+    function loadState() {
+      const candidates = [];
+      let localWorks = false;
+
+      // Test & read localStorage
+      try {
+        const probeKey = STORAGE_KEY + "_probe";
+        localStorage.setItem(probeKey, "1");
+        localStorage.removeItem(probeKey);
+        localWorks = true;
+        const p = tryParseSavedPayload(localStorage.getItem(STORAGE_KEY));
+        if (p) candidates.push(p);
+      } catch (err) {
+        // localStorage unavailable
+      }
+
+      // Read sessionStorage
+      try {
+        const p = tryParseSavedPayload(sessionStorage.getItem(STORAGE_KEY));
+        if (p) candidates.push(p);
+      } catch (err) {
+        // sessionStorage unavailable
+      }
+
+      // Read window.name (survives many iframe reloads & fullscreen toggles)
+      try {
+        if (typeof window.name === "string" && window.name.startsWith(WINDOW_NAME_PREFIX)) {
+          const p = tryParseSavedPayload(window.name.slice(WINDOW_NAME_PREFIX.length));
+          if (p) candidates.push(p);
+        }
+      } catch (err) {
+        // window.name unavailable
+      }
+
+      // Read URL hash fallback
+      const hashPayload = readHashState();
+      if (hashPayload) candidates.push(hashPayload);
+
+      state.storagePersistent = localWorks;
+      updateSaveStatusUI(localWorks);
+
+      if (candidates.length > 0) {
+        // Pick the most recently saved snapshot; prefer non-sample data if timestamps tie
+        candidates.sort((a, b) => (b.savedAt - a.savedAt) || (Number(a.isSampleState) - Number(b.isSampleState)));
+        const best = candidates[0];
+        state.collection = best.collection;
+        state.isSampleState = best.isSampleState;
+        // Re-sync across all available layers immediately
+        saveState();
+        return;
+      }
+
+      state.collection = buildStarterCollection();
+      state.isSampleState = true;
+      saveState();
+    }
+
+    function saveState() {
+      const serialized = JSON.stringify({
+        collection: state.collection,
+        isSampleState: state.isSampleState,
+        savedAt: Date.now()
+      });
+
+      let persisted = false;
+      try {
+        localStorage.setItem(STORAGE_KEY, serialized);
+        persisted = true;
+      } catch (err) {
+        // localStorage blocked or full
+      }
+      try {
+        sessionStorage.setItem(STORAGE_KEY, serialized);
+      } catch (err) {
+        // Ignore
+      }
+      try {
+        window.name = WINDOW_NAME_PREFIX + serialized;
+      } catch (err) {
+        // Ignore
+      }
+      writeHashState(serialized);
+
+      state.storagePersistent = persisted;
+      updateSaveStatusUI(persisted);
+    }
+
+    // =========================================================================
+    // 3. UTILITIES & VALUE CALCULATIONS
+    // =========================================================================
+    function formatMoney(val) {
+      if (val === null || val === undefined || isNaN(val)) return "—";
+      return "$" + Number(val).toLocaleString("en-US", { minimumFractionDigits: val % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getEffectiveMarketValue(entry) {
+      if (entry.buildStatus === "Unbuilt (Sealed)") {
+        if (entry.sealedPrice != null) return { value: entry.sealedPrice, basis: "Sealed" };
+        if (entry.retailPrice != null) return { value: entry.retailPrice, basis: "Retail" };
+        return { value: 0, basis: "Unpriced" };
+      }
+      if (entry.openedPrice != null) return { value: entry.openedPrice, basis: "Opened" };
+      if (entry.sealedPrice != null) return { value: entry.sealedPrice, basis: "Sealed est." };
+      if (entry.retailPrice != null) return { value: entry.retailPrice, basis: "Retail" };
+      return { value: 0, basis: "Unpriced" };
+    }
+
+    function getGrowthBadgeHtml(current, retail) {
+      if (current == null || !retail || retail <= 0) return "";
+      const pct = ((current - retail) / retail) * 100;
+      const rounded = Math.round(pct);
+      if (rounded > 0) {
+        return `<span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">+${rounded}% vs retail</span>`;
+      } else if (rounded < 0) {
+        return `<span class="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded-md">${rounded}% vs retail</span>`;
+      }
+      return `<span class="text-[11px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded-md">At retail</span>`;
+    }
+
+    function showToast(message, type = "success", undoCallback = null) {
+      const container = document.getElementById("toastContainer");
+      const toast = document.createElement("div");
+      const colors = type === "error"
+        ? "bg-rose-600 text-white"
+        : type === "info"
+        ? "bg-slate-800 text-white"
+        : "bg-emerald-600 text-white";
+      toast.className = `pointer-events-auto ${colors} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 transform transition-all duration-200 translate-y-2 opacity-0`;
+      toast.innerHTML = `
+        <i data-lucide="${type === "error" ? "alert-circle" : "check-circle-2"}" class="w-4 h-4 shrink-0"></i>
+        <span>${escapeHtml(message)}</span>
+        ${undoCallback ? `<button type="button" data-toast-undo class="ml-1 px-2 py-0.5 rounded-md bg-white/20 hover:bg-white/30 text-white font-bold text-xs transition">Undo</button>` : ""}
+      `;
+      container.appendChild(toast);
+      if (window.lucide) lucide.createIcons({ nodes: [toast] });
+      if (undoCallback) {
+        const undoBtn = toast.querySelector("[data-toast-undo]");
+        if (undoBtn) {
+          undoBtn.addEventListener("click", () => {
+            undoCallback();
+            toast.remove();
+          });
+        }
+      }
+      requestAnimationFrame(() => {
+        toast.classList.remove("translate-y-2", "opacity-0");
+      });
+      setTimeout(() => {
+        if (!toast.isConnected) return;
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 220);
+      }, undoCallback ? 5500 : 2800);
+    }
+
+    function removeEntryById(entryId) {
+      const idx = state.collection.findIndex(c => c.id === entryId);
+      if (idx === -1) return;
+      const [removed] = state.collection.splice(idx, 1);
+      state.isSampleState = false;
+      if (state.activeDetailId === entryId) {
+        closeDetailModal();
+      }
+      saveState();
+      renderAll();
+      showToast(`Removed ${removed.setNum} ${removed.title}`, "info", () => {
+        const insertIdx = Math.min(idx, state.collection.length);
+        state.collection.splice(insertIdx, 0, removed);
+        saveState();
+        renderAll();
+        showToast(`Restored ${removed.setNum} ${removed.title}`);
+      });
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmMessage").textContent = message;
+      state.confirmCallback = onConfirm;
+      document.getElementById("confirmModal").classList.remove("hidden");
+    }
+
+    function closeConfirm() {
+      document.getElementById("confirmModal").classList.add("hidden");
+      state.confirmCallback = null;
+    }
+
+    // =========================================================================
+    // 4. CATALOG SEARCH & AUTO-ADD
+    // =========================================================================
+    function addCatalogSetToCollection(setNum) {
+      const item = LEGO_CATALOG.find(s => s.setNum === setNum);
+      if (!item) return;
+      const newEntry = createCollectionEntry(item);
+      state.collection.unshift(newEntry);
+      state.isSampleState = false;
+      saveState();
+      renderAll();
+      showToast(`Added ${item.setNum} ${item.title} (${item.pieces.toLocaleString()} pcs)`);
+      document.getElementById("catalogSearchInput").value = "";
+      document.getElementById("btnClearCatalogSearch").classList.add("hidden");
+      document.getElementById("catalogDropdown").classList.add("hidden");
+    }
+
+    function renderQuickAddChips() {
+      const container = document.getElementById("quickAddChips");
+      const badge = document.getElementById("catalogCountBadge");
+      badge.textContent = `${LEGO_CATALOG.length} BrickEconomy sets ready`;
+
+      const ownedNums = new Set(state.collection.map(c => c.setNum));
+      const suggestions = LEGO_CATALOG.filter(s => !ownedNums.has(s.setNum)).slice(0, 5);
+      const list = suggestions.length > 0 ? suggestions : LEGO_CATALOG.slice(0, 4);
+
+      container.innerHTML = list.map(s => `
+        <button type="button" data-quick-add="${escapeHtml(s.setNum)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 hover:bg-red-50 hover:text-red-700 hover:border-red-200 border border-slate-200 text-slate-700 transition">
+          <i data-lucide="plus" class="w-3 h-3"></i>
+          <span class="font-mono text-[11px] text-slate-500">${escapeHtml(s.setNum)}</span>
+          <span>${escapeHtml(s.title)}</span>
+        </button>
+      `).join("");
+
+      container.querySelectorAll("[data-quick-add]").forEach(btn => {
+        btn.addEventListener("click", () => addCatalogSetToCollection(btn.dataset.quickAdd));
+      });
+    }
+
+    function renderCatalogDropdown(query) {
+      const dropdown = document.getElementById("catalogDropdown");
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        dropdown.classList.add("hidden");
+        return;
+      }
+
+      const matches = LEGO_CATALOG.filter(s =>
+        s.title.toLowerCase().includes(q) ||
+        s.setNum.toLowerCase().includes(q) ||
+        s.theme.toLowerCase().includes(q)
+      );
+
+      const ownedCounts = {};
+      state.collection.forEach(c => {
+        ownedCounts[c.setNum] = (ownedCounts[c.setNum] || 0) + 1;
+      });
+
+      let html = "";
+      if (matches.length > 0) {
+        html += matches.map(s => {
+          const count = ownedCounts[s.setNum] || 0;
+          return `
+            <div class="p-3 hover:bg-slate-50 flex items-center justify-between gap-3 transition cursor-pointer" data-add-set="${escapeHtml(s.setNum)}">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-lg flex items-center justify-center text-white font-mono text-xs font-bold shrink-0 shadow-sm" style="background-color: ${escapeHtml(s.accent)}">
+                  ${escapeHtml(s.setNum)}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(s.title)}</span>
+                    ${count > 0 ? `<span class="text-[10px] font-semibold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full">In Collection (${count})</span>` : ""}
+                  </div>
+                  <div class="text-xs text-slate-500 flex items-center gap-2 flex-wrap mt-0.5">
+                    <span>${escapeHtml(s.theme)}</span>
+                    <span>•</span>
+                    <span>${s.pieces.toLocaleString()} pcs</span>
+                    <span>•</span>
+                    <span>Retail ${formatMoney(s.retailPrice)}</span>
+                    <span>•</span>
+                    <span class="text-slate-700 font-medium">Sealed ${formatMoney(s.sealedPrice)}</span>
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>${count > 0 ? "Add Copy" : "Add Set"}</span>
+              </button>
+            </div>
+          `;
+        }).join("");
+      } else {
+        html += `
+          <div class="p-4 text-center text-xs text-slate-500">
+            No built-in catalog match for "<span class="font-semibold text-slate-700">${escapeHtml(query)}</span>".
+          </div>
+        `;
+      }
+
+      const encoded = encodeURIComponent(query.trim());
+      html += `
+        <div class="p-3 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+          <button type="button" id="btnAddCustomFromSearch" class="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-700">
+            <i data-lucide="package-plus" class="w-4 h-4"></i>
+            <span>Add "${escapeHtml(query.trim())}" as Custom Set</span>
+          </button>
+          <a href="https://www.brickeconomy.com/search?query=${encoded}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:text-sky-900">
+            <span>Search BrickEconomy</span>
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          </a>
+        </div>
+      `;
+
+      dropdown.innerHTML = html;
+      dropdown.classList.remove("hidden");
+      if (window.lucide) lucide.createIcons({ nodes: [dropdown] });
+
+      dropdown.querySelectorAll("[data-add-set]").forEach(row => {
+        row.addEventListener("click", () => addCatalogSetToCollection(row.dataset.addSet));
+      });
+
+      const customBtn = document.getElementById("btnAddCustomFromSearch");
+      if (customBtn) {
+        customBtn.addEventListener("click", () => {
+          dropdown.classList.add("hidden");
+          openCustomSetModal(query.trim());
+        });
+      }
+    }
+
+    // =========================================================================
+    // 5. KPI SUMMARY & COLLECTION RENDERING
+    // =========================================================================
+    function renderKpis() {
+      const totalSets = state.collection.length;
+      const totalPieces = state.collection.reduce((sum, s) => sum + (Number(s.pieces) || 0), 0);
+      const totalValue = state.collection.reduce((sum, s) => sum + getEffectiveMarketValue(s).value, 0);
+      const builtCount = state.collection.filter(s => s.buildStatus === "Built").length;
+      const sealedCount = state.collection.filter(s => s.buildStatus === "Unbuilt (Sealed)").length;
+      const missingPartsCount = state.collection.filter(s => s.completeness !== "Complete").length;
+      const missingBoxCount = state.collection.filter(s => !s.hasBox).length;
+      const missingManualCount = state.collection.filter(s => !s.hasInstructions).length;
+
+      const kpis = [
+        {
+          label: "Sets Tracked",
+          value: totalSets.toLocaleString(),
+          sub: `${builtCount} built · ${sealedCount} sealed`,
+          icon: "boxes",
+          iconColor: "text-red-600 bg-red-50"
+        },
+        {
+          label: "Total Pieces",
+          value: totalPieces.toLocaleString(),
+          sub: totalSets > 0 ? `Avg ${Math.round(totalPieces / totalSets).toLocaleString()} pcs/set` : "Add sets to begin",
+          icon: "blocks",
+          iconColor: "text-amber-600 bg-amber-50"
+        },
+        {
+          label: "Est. Market Value",
+          value: formatMoney(Math.round(totalValue)),
+          sub: "Condition-adjusted (Sealed/Used)",
+          icon: "trending-up",
+          iconColor: "text-emerald-600 bg-emerald-50"
+        },
+        {
+          label: "Completeness",
+          value: `${totalSets - missingPartsCount} / ${totalSets}`,
+          sub: missingPartsCount > 0 ? `${missingPartsCount} missing pieces` : "All sets 100% together",
+          icon: missingPartsCount > 0 ? "alert-circle" : "check-circle-2",
+          iconColor: missingPartsCount > 0 ? "text-rose-600 bg-rose-50" : "text-emerald-600 bg-emerald-50"
+        },
+        {
+          label: "Box &amp; Manuals",
+          value: `${totalSets - missingBoxCount} Box · ${totalSets - missingManualCount} Man.`,
+          sub: (missingBoxCount + missingManualCount) > 0 ? `${missingBoxCount} no box · ${missingManualCount} no manual` : "All boxes &amp; manuals kept",
+          icon: "book-open",
+          iconColor: "text-sky-600 bg-sky-50"
+        }
+      ];
+
+      const grid = document.getElementById("kpiGrid");
+      grid.innerHTML = kpis.map(k => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-500">${k.label}</span>
+            <div class="w-8 h-8 rounded-lg ${k.iconColor} flex items-center justify-center shrink-0">
+              <i data-lucide="${k.icon}" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="mt-2">
+            <div class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">${k.value}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5 truncate">${k.sub}</div>
+          </div>
+        </div>
+      `).join("");
+
+      const banner = document.getElementById("sampleBanner");
+      if (state.isSampleState && state.collection.length > 0) {
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+
+    function getFilteredCollection() {
+      const q = state.filters.search.trim().toLowerCase();
+      let list = state.collection.filter(item => {
+        if (q) {
+          const hay = `${item.setNum} ${item.title} ${item.theme} ${item.notes} ${item.missingPiecesNote}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (state.filters.buildStatus !== "all" && item.buildStatus !== state.filters.buildStatus) {
+          return false;
+        }
+        if (state.filters.condition === "complete" && item.completeness !== "Complete") return false;
+        if (state.filters.condition === "missing_pieces" && item.completeness === "Complete") return false;
+        if (state.filters.condition === "missing_box" && item.hasBox) return false;
+        if (state.filters.condition === "missing_instructions" && item.hasInstructions) return false;
+        if (state.filters.condition === "missing_any" && (item.completeness === "Complete" && item.hasBox && item.hasInstructions)) return false;
+        return true;
+      });
+
+      const sortMode = state.filters.sort;
+      list.sort((a, b) => {
+        if (sortMode === "value_desc") return getEffectiveMarketValue(b).value - getEffectiveMarketValue(a).value;
+        if (sortMode === "pieces_desc") return (b.pieces || 0) - (a.pieces || 0);
+        if (sortMode === "setnum_asc") return String(a.setNum).localeCompare(String(b.setNum), undefined, { numeric: true });
+        if (sortMode === "title_asc") return a.title.localeCompare(b.title);
+        return (b.addedAt || 0) - (a.addedAt || 0);
+      });
+      return list;
+    }
+
+    function getBuildStatusStyle(status) {
+      switch (status) {
+        case "Built": return "bg-emerald-50 text-emerald-700 border-emerald-200";
+        case "Unbuilt (Sealed)": return "bg-amber-50 text-amber-800 border-amber-200";
+        case "Unbuilt (Opened)": return "bg-sky-50 text-sky-700 border-sky-200";
+        case "In Progress": return "bg-violet-50 text-violet-700 border-violet-200";
+        case "Disassembled": return "bg-slate-100 text-slate-700 border-slate-300";
+        default: return "bg-slate-100 text-slate-700 border-slate-200";
+      }
+    }
+
+    function getCompletenessStyle(comp) {
+      if (comp === "Complete") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+      if (comp === "Missing Pieces") return "bg-rose-50 text-rose-700 border-rose-200";
+      return "bg-orange-50 text-orange-700 border-orange-200";
+    }
+
+    function updateEntryField(id, field, value) {
+      const entry = state.collection.find(c => c.id === id);
+      if (!entry) return;
+      entry[field] = value;
+      state.isSampleState = false;
+      saveState();
+      renderAll();
+    }
+
+    function renderCollection() {
+      const container = document.getElementById("collectionContainer");
+      const list = getFilteredCollection();
+
+      document.getElementById("visibleCountLabel").textContent =
+        list.length === state.collection.length
+          ? `${list.length} ${list.length === 1 ? "set" : "sets"}`
+          : `Showing ${list.length} of ${state.collection.length}`;
+
+      // Update view toggle active state
+      const btnTable = document.getElementById("btnViewTable");
+      const btnCards = document.getElementById("btnViewCards");
+      if (state.viewMode === "table") {
+        btnTable.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white transition";
+        btnCards.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+      } else {
+        btnCards.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white transition";
+        btnTable.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+      }
+
+      if (state.collection.length === 0) {
+        container.innerHTML = `
+          <div class="p-12 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="blocks" class="w-7 h-7"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">Your LEGO vault is empty</h3>
+            <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">Use the search bar above to find a LEGO set by title or set number and add it automatically, or click Custom Set to enter any set.</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="p-10 text-center">
+            <p class="text-sm font-semibold text-slate-700">No sets match your current filters.</p>
+            <button type="button" id="btnResetFilters" class="mt-2 text-xs font-semibold text-red-600 hover:underline">Reset all filters</button>
+          </div>
+        `;
+        document.getElementById("btnResetFilters").addEventListener("click", () => {
+          state.filters = { search: "", buildStatus: "all", condition: "all", sort: "added_desc" };
+          document.getElementById("filterCollectionSearch").value = "";
+          document.getElementById("filterBuildStatus").value = "all";
+          document.getElementById("filterCondition").value = "all";
+          document.getElementById("sortCollection").value = "added_desc";
+          renderAll();
+        });
+        return;
+      }
+
+      if (state.viewMode === "table") {
+        container.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-4">Set</th>
+                  <th class="py-3 px-3">Pieces</th>
+                  <th class="py-3 px-3">Build Status</th>
+                  <th class="py-3 px-3">Completeness</th>
+                  <th class="py-3 px-3 text-center">Box</th>
+                  <th class="py-3 px-3 text-center">Instructions</th>
+                  <th class="py-3 px-4 text-right">Market Value</th>
+                  <th class="py-3 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-sm">
+                ${list.map(item => {
+                  const valInfo = getEffectiveMarketValue(item);
+                  const missingFigs = item.minifigures.filter(m => !m.owned).length;
+                  return `
+                    <tr class="hover:bg-slate-50/90 transition group">
+                      <td class="py-3 px-4">
+                        <button type="button" data-open-detail="${escapeHtml(item.id)}" class="flex items-center gap-3 text-left w-full group-hover:text-red-600 transition">
+                          <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-mono text-xs font-bold shrink-0 shadow-sm" style="background-color: ${escapeHtml(item.accent)}">
+                            ${escapeHtml(item.setNum)}
+                          </div>
+                          <div class="min-w-0">
+                            <div class="font-bold text-slate-900 group-hover:text-red-600 transition truncate max-w-[220px] sm:max-w-[280px]">${escapeHtml(item.title)}</div>
+                            <div class="text-xs text-slate-500 flex items-center gap-1.5 flex-wrap">
+                              <span>${escapeHtml(item.theme)}</span>
+                              ${item.isRetired ? `<span class="text-[10px] font-semibold bg-slate-200/80 text-slate-700 px-1.5 py-0.2 rounded">Retired</span>` : ""}
+                              ${missingFigs > 0 ? `<span class="text-[10px] font-semibold bg-rose-100 text-rose-700 px-1.5 py-0.2 rounded">${missingFigs} minifig missing</span>` : ""}
+                            </div>
+                          </div>
+                        </button>
+                      </td>
+                      <td class="py-3 px-3 font-medium text-slate-700 whitespace-nowrap">
+                        ${(item.pieces || 0).toLocaleString()}
+                      </td>
+                      <td class="py-3 px-3 whitespace-nowrap">
+                        <select data-inline-field="buildStatus" data-entry-id="${escapeHtml(item.id)}" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer outline-none ${getBuildStatusStyle(item.buildStatus)}">
+                          ${["Built", "Unbuilt (Sealed)", "Unbuilt (Opened)", "In Progress", "Disassembled"].map(opt =>
+                            `<option value="${opt}" ${item.buildStatus === opt ? "selected" : ""}>${opt}</option>`
+                          ).join("")}
+                        </select>
+                      </td>
+                      <td class="py-3 px-3 whitespace-nowrap">
+                        <select data-inline-field="completeness" data-entry-id="${escapeHtml(item.id)}" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer outline-none ${getCompletenessStyle(item.completeness)}">
+                          <option value="Complete" ${item.completeness === "Complete" ? "selected" : ""}>Complete</option>
+                          <option value="Missing Pieces" ${item.completeness === "Missing Pieces" ? "selected" : ""}>Missing Pieces</option>
+                          <option value="Incomplete" ${item.completeness === "Incomplete" ? "selected" : ""}>Incomplete</option>
+                        </select>
+                      </td>
+                      <td class="py-3 px-3 text-center whitespace-nowrap">
+                        <button type="button" data-toggle-bool="hasBox" data-entry-id="${escapeHtml(item.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${item.hasBox ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100" : "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"}" title="Toggle Box status">
+                          <i data-lucide="${item.hasBox ? "check" : "x"}" class="w-3.5 h-3.5"></i>
+                          <span>${item.hasBox ? "Yes" : "No"}</span>
+                        </button>
+                      </td>
+                      <td class="py-3 px-3 text-center whitespace-nowrap">
+                        <button type="button" data-toggle-bool="hasInstructions" data-entry-id="${escapeHtml(item.id)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${item.hasInstructions ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100" : "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"}" title="Toggle Instructions status">
+                          <i data-lucide="${item.hasInstructions ? "check" : "x"}" class="w-3.5 h-3.5"></i>
+                          <span>${item.hasInstructions ? "Yes" : "No"}</span>
+                        </button>
+                      </td>
+                      <td class="py-3 px-4 text-right whitespace-nowrap">
+                        <div class="font-bold text-slate-900">${formatMoney(valInfo.value)}</div>
+                        <div class="text-[11px] text-slate-500">${valInfo.basis} · Retail ${formatMoney(item.retailPrice)}</div>
+                      </td>
+                      <td class="py-3 px-3 text-right whitespace-nowrap">
+                        <div class="inline-flex items-center justify-end gap-1.5">
+                          <button type="button" data-open-detail="${escapeHtml(item.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-700 text-xs font-semibold transition">
+                            <span>Inspect</span>
+                            <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                          </button>
+                          <button type="button" data-remove-entry="${escapeHtml(item.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Remove set from collection">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else {
+        // Card Grid View
+        container.innerHTML = `
+          <div class="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${list.map(item => {
+              const valInfo = getEffectiveMarketValue(item);
+              return `
+                <div class="rounded-2xl border border-slate-200 bg-white hover:border-slate-300 hover:shadow-md transition flex flex-col overflow-hidden">
+                  <div class="p-4 border-b border-slate-100 flex items-start justify-between gap-3 cursor-pointer" data-open-detail="${escapeHtml(item.id)}">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="w-11 h-11 rounded-xl flex items-center justify-center text-white font-mono text-xs font-bold shrink-0 shadow-sm" style="background-color: ${escapeHtml(item.accent)}">
+                        ${escapeHtml(item.setNum)}
+                      </div>
+                      <div class="min-w-0">
+                        <h3 class="font-bold text-sm text-slate-900 truncate">${escapeHtml(item.title)}</h3>
+                        <p class="text-xs text-slate-500 truncate">${escapeHtml(item.theme)} · ${(item.pieces || 0).toLocaleString()} pcs</p>
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="text-sm font-extrabold text-slate-900">${formatMoney(valInfo.value)}</div>
+                      <div class="text-[10px] font-medium text-slate-500">${valInfo.basis}</div>
+                    </div>
+                  </div>
+
+                  <div class="p-4 space-y-3 flex-1 bg-slate-50/40">
+                    <div class="grid grid-cols-2 gap-2">
+                      <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Build Status</label>
+                        <select data-inline-field="buildStatus" data-entry-id="${escapeHtml(item.id)}" class="w-full text-xs font-semibold px-2 py-1.5 rounded-lg border outline-none ${getBuildStatusStyle(item.buildStatus)}">
+                          ${["Built", "Unbuilt (Sealed)", "Unbuilt (Opened)", "In Progress", "Disassembled"].map(opt =>
+                            `<option value="${opt}" ${item.buildStatus === opt ? "selected" : ""}>${opt}</option>`
+                          ).join("")}
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Completeness</label>
+                        <select data-inline-field="completeness" data-entry-id="${escapeHtml(item.id)}" class="w-full text-xs font-semibold px-2 py-1.5 rounded-lg border outline-none ${getCompletenessStyle(item.completeness)}">
+                          <option value="Complete" ${item.completeness === "Complete" ? "selected" : ""}>Complete</option>
+                          <option value="Missing Pieces" ${item.completeness === "Missing Pieces" ? "selected" : ""}>Missing Pieces</option>
+                          <option value="Incomplete" ${item.completeness === "Incomplete" ? "selected" : ""}>Incomplete</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                      <button type="button" data-toggle-bool="hasBox" data-entry-id="${escapeHtml(item.id)}" class="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-semibold border transition ${item.hasBox ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}">
+                        <i data-lucide="${item.hasBox ? "check" : "x"}" class="w-3.5 h-3.5"></i>
+                        <span>Box: ${item.hasBox ? "Yes" : "No"}</span>
+                      </button>
+                      <button type="button" data-toggle-bool="hasInstructions" data-entry-id="${escapeHtml(item.id)}" class="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-semibold border transition ${item.hasInstructions ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}">
+                        <i data-lucide="${item.hasInstructions ? "check" : "x"}" class="w-3.5 h-3.5"></i>
+                        <span>Manual: ${item.hasInstructions ? "Yes" : "No"}</span>
+                      </button>
+                    </div>
+
+                    ${item.completeness !== "Complete" && item.missingPiecesNote ? `
+                      <div class="text-xs text-rose-700 bg-rose-50 border border-rose-200/80 rounded-lg px-2.5 py-1.5">
+                        <span class="font-semibold">Missing:</span> ${escapeHtml(item.missingPiecesNote)}
+                      </div>
+                    ` : ""}
+                  </div>
+
+                  <div class="px-4 py-2.5 bg-white border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                    <button type="button" data-remove-entry="${escapeHtml(item.id)}" class="inline-flex items-center gap-1 text-slate-400 hover:text-rose-600 font-medium transition" title="Remove set from collection">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      <span>Remove</span>
+                    </button>
+                    <button type="button" data-open-detail="${escapeHtml(item.id)}" class="font-semibold text-red-600 hover:text-red-700 inline-flex items-center gap-1">
+                      <span>BrickEconomy Details</span>
+                      <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      }
+
+      // Attach listeners for inline selects, toggles, and detail openers
+      container.querySelectorAll("[data-inline-field]").forEach(sel => {
+        sel.addEventListener("change", (e) => {
+          updateEntryField(sel.dataset.entryId, sel.dataset.inlineField, e.target.value);
+        });
+      });
+
+      container.querySelectorAll("[data-toggle-bool]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const entry = state.collection.find(c => c.id === btn.dataset.entryId);
+          if (!entry) return;
+          const field = btn.dataset.toggleBool;
+          updateEntryField(entry.id, field, !entry[field]);
+        });
+      });
+
+      container.querySelectorAll("[data-open-detail]").forEach(el => {
+        el.addEventListener("click", () => openDetailModal(el.dataset.openDetail));
+      });
+
+      container.querySelectorAll("[data-remove-entry]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          removeEntryById(btn.dataset.removeEntry);
+        });
+      });
+    }
+
+    // =========================================================================
+    // 6. BRICKECONOMY SET DETAIL MODAL
+    // =========================================================================
+    function openDetailModal(entryId) {
+      state.activeDetailId = entryId;
+      state.editingMarketInModal = false;
+      renderDetailModal();
+      document.getElementById("detailModal").classList.remove("hidden");
+      document.body.classList.add("overflow-hidden");
+    }
+
+    function closeDetailModal() {
+      state.activeDetailId = null;
+      state.editingMarketInModal = false;
+      document.getElementById("detailModal").classList.add("hidden");
+      document.body.classList.remove("overflow-hidden");
+    }
+
+    function renderDetailModal() {
+      const entry = state.collection.find(c => c.id === state.activeDetailId);
+      if (!entry) return;
+
+      const panel = document.getElementById("detailModalPanel");
+      const valInfo = getEffectiveMarketValue(entry);
+      const totalListedFigValue = entry.minifigures.reduce((s, m) => s + (Number(m.price) || 0), 0);
+      const ownedFigCount = entry.minifigures.filter(m => m.owned).length;
+      const exclusiveFigCount = entry.minifigures.filter(m => m.exclusive).length;
+
+      let roiHtml = "";
+      if (entry.paidPrice != null && entry.paidPrice > 0 && valInfo.value > 0) {
+        const diff = valInfo.value - entry.paidPrice;
+        const pct = Math.round((diff / entry.paidPrice) * 100);
+        const cls = diff >= 0 ? "text-emerald-700" : "text-rose-700";
+        roiHtml = `<span class="text-xs font-semibold ${cls}">${diff >= 0 ? "+" : ""}${formatMoney(diff)} (${diff >= 0 ? "+" : ""}${pct}%)</span>`;
+      }
+
+      panel.innerHTML = `
+        <!-- Modal Header -->
+        <div class="px-5 py-4 text-white flex items-start justify-between gap-4" style="background: linear-gradient(135deg, #0f172a 0%, ${escapeHtml(entry.accent)} 100%)">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-mono text-xs font-bold bg-white/20 backdrop-blur px-2.5 py-0.5 rounded-md">#${escapeHtml(entry.setNum)}</span>
+              <span class="text-xs font-medium text-white/85">${escapeHtml(entry.theme)}</span>
+              <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${entry.isRetired ? "bg-amber-400 text-slate-950" : "bg-emerald-400 text-slate-950"}">
+                ${entry.isRetired ? "Retired" : "Active / Retiring"}
+              </span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold mt-1.5 leading-tight">${escapeHtml(entry.title)}</h2>
+            <div class="flex items-center gap-4 text-xs text-white/85 mt-1.5 flex-wrap">
+              <span class="inline-flex items-center gap-1"><i data-lucide="blocks" class="w-3.5 h-3.5"></i> ${(entry.pieces || 0).toLocaleString()} Pieces</span>
+              <span class="inline-flex items-center gap-1"><i data-lucide="users" class="w-3.5 h-3.5"></i> ${entry.totalMinifigs} Minifigures</span>
+              <a href="${escapeHtml(entry.brickEconomyUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2">
+                <span>View on BrickEconomy</span>
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              </a>
+            </div>
+          </div>
+          <button id="btnCloseDetailModal" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition shrink-0">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Modal Body -->
+        <div class="p-5 space-y-6 max-h-[75vh] overflow-y-auto">
+
+          <!-- BrickEconomy Market & Lifecycle Section -->
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 text-red-600"></i>
+                BrickEconomy Market &amp; Lifecycle Details
+              </h3>
+              <button id="btnToggleEditMarket" type="button" class="text-xs font-semibold text-sky-700 hover:text-sky-900 inline-flex items-center gap-1">
+                <i data-lucide="${state.editingMarketInModal ? "check" : "pencil"}" class="w-3.5 h-3.5"></i>
+                <span>${state.editingMarketInModal ? "Done Editing" : "Update Market Prices"}</span>
+              </button>
+            </div>
+
+            ${state.editingMarketInModal ? `
+              <div class="bg-sky-50/70 border border-sky-200 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Retail ($)</label>
+                  <input id="editRetailPrice" type="number" step="0.01" value="${entry.retailPrice ?? ""}" class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-300 bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">New / Sealed ($)</label>
+                  <input id="editSealedPrice" type="number" step="0.01" value="${entry.sealedPrice ?? ""}" class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-300 bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Used / Opened ($)</label>
+                  <input id="editOpenedPrice" type="number" step="0.01" value="${entry.openedPrice ?? ""}" class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-300 bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Released</label>
+                  <input id="editReleaseDate" type="text" value="${escapeHtml(entry.releaseDate)}" class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-300 bg-white" />
+                </div>
+                <div class="col-span-2 sm:col-span-1">
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Retired / Status</label>
+                  <input id="editRetiredDate" type="text" value="${escapeHtml(entry.retiredDate)}" class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-300 bg-white" />
+                </div>
+              </div>
+            ` : `
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                  <div class="text-[11px] font-semibold text-slate-500">Original Retail</div>
+                  <div class="text-lg font-extrabold text-slate-900 mt-1">${formatMoney(entry.retailPrice)}</div>
+                  <div class="text-[11px] text-slate-500 mt-1">Released: <span class="font-medium text-slate-700">${escapeHtml(entry.releaseDate)}</span></div>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                  <div class="text-[11px] font-semibold text-slate-500">Retirement Status</div>
+                  <div class="text-sm font-bold text-slate-900 mt-1.5 leading-snug">${escapeHtml(entry.retiredDate)}</div>
+                  <div class="text-[11px] text-slate-500 mt-1">${entry.isRetired ? "Retired from LEGO retail" : "Track on BrickEconomy"}</div>
+                </div>
+                <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[11px] font-semibold text-amber-900">New / Sealed Price</span>
+                  </div>
+                  <div class="text-lg font-extrabold text-slate-900 mt-1">${formatMoney(entry.sealedPrice)}</div>
+                  <div class="mt-1 flex items-center gap-1.5 flex-wrap">
+                    ${getGrowthBadgeHtml(entry.sealedPrice, entry.retailPrice)}
+                    ${entry.sealedRange ? `<span class="text-[10px] text-slate-500">${escapeHtml(entry.sealedRange)}</span>` : ""}
+                  </div>
+                </div>
+                <div class="rounded-xl border border-sky-200 bg-sky-50/50 p-3.5">
+                  <div class="text-[11px] font-semibold text-sky-900">Used / Opened Price</div>
+                  <div class="text-lg font-extrabold text-slate-900 mt-1">${formatMoney(entry.openedPrice)}</div>
+                  <div class="mt-1 flex items-center gap-1.5 flex-wrap">
+                    ${getGrowthBadgeHtml(entry.openedPrice, entry.retailPrice)}
+                    ${entry.openedRange ? `<span class="text-[10px] text-slate-500">${escapeHtml(entry.openedRange)}</span>` : ""}
+                  </div>
+                </div>
+              </div>
+            `}
+          </div>
+
+          <!-- Personal Condition & Completeness Tracker -->
+          <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-4">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <i data-lucide="clipboard-check" class="w-4 h-4 text-red-600"></i>
+              My Set Condition &amp; Tracking
+            </h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Build Status</label>
+                <select id="detailBuildStatus" class="w-full px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white outline-none focus:border-red-500">
+                  ${["Built", "Unbuilt (Sealed)", "Unbuilt (Opened)", "In Progress", "Disassembled"].map(opt =>
+                    `<option value="${opt}" ${entry.buildStatus === opt ? "selected" : ""}>${opt}</option>`
+                  ).join("")}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Set Completeness</label>
+                <select id="detailCompleteness" class="w-full px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white outline-none focus:border-red-500">
+                  <option value="Complete" ${entry.completeness === "Complete" ? "selected" : ""}>Complete (100% Together)</option>
+                  <option value="Missing Pieces" ${entry.completeness === "Missing Pieces" ? "selected" : ""}>Missing Pieces</option>
+                  <option value="Incomplete" ${entry.completeness === "Incomplete" ? "selected" : ""}>Incomplete / Partial</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Price Paid ($) ${roiHtml}</label>
+                <input id="detailPaidPrice" type="number" step="0.01" min="0" value="${entry.paidPrice ?? ""}" placeholder="Optional" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white outline-none focus:border-red-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <button id="detailToggleBox" type="button" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition ${entry.hasBox ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-rose-50 border-rose-200 text-rose-800"}">
+                <span class="inline-flex items-center gap-2"><i data-lucide="package" class="w-4 h-4"></i> Original Box</span>
+                <span>${entry.hasBox ? "Have Box" : "Missing Box"}</span>
+              </button>
+              <button id="detailToggleInstructions" type="button" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition ${entry.hasInstructions ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-rose-50 border-rose-200 text-rose-800"}">
+                <span class="inline-flex items-center gap-2"><i data-lucide="book-open" class="w-4 h-4"></i> Instructions</span>
+                <span>${entry.hasInstructions ? "Have Manual" : "Missing Manual"}</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Missing Pieces Details</label>
+                <input id="detailMissingNote" type="text" value="${escapeHtml(entry.missingPiecesNote)}" placeholder="e.g. Missing 1x dark gray 2x4 brick..." class="w-full px-3 py-2 text-sm rounded-lg border ${entry.completeness !== "Complete" ? "border-rose-300 bg-rose-50/40" : "border-slate-300 bg-white"} outline-none focus:border-red-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Storage / Personal Notes</label>
+                <input id="detailNotes" type="text" value="${escapeHtml(entry.notes)}" placeholder="e.g. Shelf B, stickers applied..." class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white outline-none focus:border-red-500" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Minifigures Roster Section -->
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <i data-lucide="users" class="w-4 h-4 text-red-600"></i>
+                  Minifigures Roster (${entry.minifigures.length} Tracked${entry.totalMinifigs > entry.minifigures.length ? ` of ${entry.totalMinifigs} in Set` : ""})
+                </h3>
+                ${entry.minifigures.length > 0 ? `
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    <span class="font-semibold text-slate-700">${ownedFigCount}/${entry.minifigures.length}</span> present ·
+                    <span class="font-semibold text-amber-700">${exclusiveFigCount} exclusive</span> ·
+                    Listed value: <span class="font-semibold text-emerald-700">${formatMoney(totalListedFigValue)}</span>
+                  </p>
+                ` : ""}
+              </div>
+              <button id="btnToggleAddFigForm" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                <span>Add Minifig</span>
+              </button>
+            </div>
+
+            <!-- Inline Add Minifigure Form -->
+            <form id="addMinifigForm" class="hidden mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
+              <div class="sm:col-span-2">
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">ID</label>
+                <input id="newFigId" type="text" placeholder="sw0880" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div class="col-span-2 sm:col-span-4">
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Minifigure Name *</label>
+                <input id="newFigName" required type="text" placeholder="e.g. Chewbacca" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Value ($)</label>
+                <input id="newFigPrice" type="number" step="0.01" min="0" placeholder="12" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div class="sm:col-span-2 flex items-center pb-1.5">
+                <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input id="newFigExclusive" type="checkbox" class="w-4 h-4 rounded text-amber-600" />
+                  <span>Exclusive</span>
+                </label>
+              </div>
+              <div class="col-span-2 sm:col-span-2">
+                <button type="submit" class="w-full py-1.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Add</button>
+              </div>
+            </form>
+
+            ${entry.minifigures.length === 0 ? `
+              <div class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
+                ${entry.totalMinifigs === 0
+                  ? "This LEGO set does not include minifigures."
+                  : `No individual minifigures entered yet. Click "Add Minifig" above or check <a href="${escapeHtml(entry.brickEconomyUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 underline">BrickEconomy</a> to add them.`}
+              </div>
+            ` : `
+              <div class="rounded-xl border border-slate-200 overflow-hidden">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <th class="py-2.5 px-3 w-10 text-center">Have</th>
+                      <th class="py-2.5 px-3">Minifigure</th>
+                      <th class="py-2.5 px-3">Exclusivity</th>
+                      <th class="py-2.5 px-3 text-right">Est. Value</th>
+                      <th class="py-2.5 px-2 w-8"></th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${entry.minifigures.map((mf, idx) => `
+                      <tr class="${mf.owned ? "bg-white" : "bg-rose-50/40"} hover:bg-slate-50/80 transition">
+                        <td class="py-2.5 px-3 text-center">
+                          <input type="checkbox" data-toggle-fig="${idx}" ${mf.owned ? "checked" : ""} class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer" title="Toggle minifigure owned/missing" />
+                        </td>
+                        <td class="py-2.5 px-3">
+                          <div class="font-semibold ${mf.owned ? "text-slate-900" : "text-rose-700 line-through"}">${escapeHtml(mf.name)}</div>
+                          <div class="text-[11px] font-mono text-slate-400">${escapeHtml(mf.id)}</div>
+                        </td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                          ${mf.exclusive
+                            ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full"><i data-lucide="star" class="w-3 h-3 fill-amber-500 text-amber-600"></i> Exclusive</span>`
+                            : `<span class="inline-flex items-center text-[11px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">Non-Exclusive</span>`}
+                        </td>
+                        <td class="py-2.5 px-3 text-right font-bold text-slate-900 whitespace-nowrap">
+                          ${formatMoney(mf.price)}
+                        </td>
+                        <td class="py-2.5 px-2 text-right">
+                          <button type="button" data-remove-fig="${idx}" class="p-1 text-slate-400 hover:text-rose-600 rounded transition" title="Remove minifigure">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+              ${entry.totalMinifigs > entry.minifigures.length ? `
+                <p class="text-[11px] text-slate-500 mt-2 flex items-center justify-between flex-wrap gap-2">
+                  <span>Showing key verified minifigures (${entry.minifigures.length} of ${entry.totalMinifigs} total in set).</span>
+                  <a href="${escapeHtml(entry.brickEconomyUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline font-medium">See full BrickEconomy minifig list ↗</a>
+                </p>
+              ` : ""}
+            `}
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
+          <button id="btnDeleteEntry" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-100 transition">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>Remove from Collection</span>
+          </button>
+          <button id="btnDoneDetailModal" type="button" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition">
+            Save &amp; Close
+          </button>
+        </div>
+      `;
+
+      if (window.lucide) lucide.createIcons({ nodes: [panel] });
+
+      // Attach modal listeners
+      document.getElementById("btnCloseDetailModal").addEventListener("click", closeDetailModal);
+      document.getElementById("btnDoneDetailModal").addEventListener("click", closeDetailModal);
+
+      document.getElementById("btnToggleEditMarket").addEventListener("click", () => {
+        if (state.editingMarketInModal) {
+          const r = document.getElementById("editRetailPrice").value;
+          const s = document.getElementById("editSealedPrice").value;
+          const o = document.getElementById("editOpenedPrice").value;
+          entry.retailPrice = r !== "" ? Number(r) : null;
+          entry.sealedPrice = s !== "" ? Number(s) : null;
+          entry.openedPrice = o !== "" ? Number(o) : null;
+          entry.releaseDate = document.getElementById("editReleaseDate").value.trim() || "Unknown";
+          entry.retiredDate = document.getElementById("editRetiredDate").value.trim() || "Unknown";
+          entry.isRetired = entry.retiredDate.toLowerCase().includes("retired") || /\b20(1\d|2[0-5])\b/.test(entry.retiredDate);
+          state.isSampleState = false;
+          saveState();
+          renderKpis();
+          renderCollection();
+          showToast("Market values updated");
+        }
+        state.editingMarketInModal = !state.editingMarketInModal;
+        renderDetailModal();
+      });
+
+      document.getElementById("detailBuildStatus").addEventListener("change", (e) => {
+        entry.buildStatus = e.target.value;
+        state.isSampleState = false;
+        saveState();
+        renderAll();
+        renderDetailModal();
+      });
+
+      document.getElementById("detailCompleteness").addEventListener("change", (e) => {
+        entry.completeness = e.target.value;
+        state.isSampleState = false;
+        saveState();
+        renderAll();
+        renderDetailModal();
+      });
+
+      document.getElementById("detailPaidPrice").addEventListener("input", (e) => {
+        entry.paidPrice = e.target.value !== "" ? Number(e.target.value) : null;
+        state.isSampleState = false;
+        saveState();
+      });
+
+      document.getElementById("detailToggleBox").addEventListener("click", () => {
+        entry.hasBox = !entry.hasBox;
+        state.isSampleState = false;
+        saveState();
+        renderAll();
+        renderDetailModal();
+      });
+
+      document.getElementById("detailToggleInstructions").addEventListener("click", () => {
+        entry.hasInstructions = !entry.hasInstructions;
+        state.isSampleState = false;
+        saveState();
+        renderAll();
+        renderDetailModal();
+      });
+
+      document.getElementById("detailMissingNote").addEventListener("input", (e) => {
+        entry.missingPiecesNote = e.target.value;
+        state.isSampleState = false;
+        saveState();
+        renderCollection();
+      });
+
+      document.getElementById("detailNotes").addEventListener("input", (e) => {
+        entry.notes = e.target.value;
+        state.isSampleState = false;
+        saveState();
+      });
+
+      document.getElementById("btnToggleAddFigForm").addEventListener("click", () => {
+        document.getElementById("addMinifigForm").classList.toggle("hidden");
+      });
+
+      document.getElementById("addMinifigForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = document.getElementById("newFigName").value.trim();
+        if (!name) return;
+        const id = document.getElementById("newFigId").value.trim() || `fig${entry.minifigures.length + 1}`;
+        const price = Number(document.getElementById("newFigPrice").value) || 0;
+        const exclusive = document.getElementById("newFigExclusive").checked;
+        entry.minifigures.push({ id, name, exclusive, price, owned: true });
+        if (entry.minifigures.length > entry.totalMinifigs) {
+          entry.totalMinifigs = entry.minifigures.length;
+        }
+        state.isSampleState = false;
+        saveState();
+        renderAll();
+        renderDetailModal();
+        showToast(`Added minifigure: ${name}`);
+      });
+
+      panel.querySelectorAll("[data-toggle-fig]").forEach(chk => {
+        chk.addEventListener("change", () => {
+          const idx = Number(chk.dataset.toggleFig);
+          if (entry.minifigures[idx]) {
+            entry.minifigures[idx].owned = chk.checked;
+            state.isSampleState = false;
+            saveState();
+            renderAll();
+            renderDetailModal();
+          }
+        });
+      });
+
+      panel.querySelectorAll("[data-remove-fig]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.removeFig);
+          entry.minifigures.splice(idx, 1);
+          state.isSampleState = false;
+          saveState();
+          renderAll();
+          renderDetailModal();
+        });
+      });
+
+      document.getElementById("btnDeleteEntry").addEventListener("click", () => {
+        removeEntryById(entry.id);
+      });
+    }
+
+    // =========================================================================
+    // 7. CUSTOM SET MODAL & EXPORT / IMPORT
+    // =========================================================================
+    function openCustomSetModal(prefill = "") {
+      document.getElementById("customSetForm").reset();
+      document.getElementById("customHasBox").checked = true;
+      document.getElementById("customHasInstructions").checked = true;
+      if (prefill) {
+        if (/^\d{3,7}$/.test(prefill.trim())) {
+          document.getElementById("customSetNum").value = prefill.trim();
+        } else {
+          document.getElementById("customSetTitle").value = prefill.trim();
+        }
+      }
+      updateCustomLookupLink();
+      document.getElementById("customSetModal").classList.remove("hidden");
+    }
+
+    function closeCustomSetModal() {
+      document.getElementById("customSetModal").classList.add("hidden");
+    }
+
+    function updateCustomLookupLink() {
+      const num = document.getElementById("customSetNum").value.trim();
+      const title = document.getElementById("customSetTitle").value.trim();
+      const q = [num, title].filter(Boolean).join(" ");
+      const link = document.getElementById("customBrickEconomyLookup");
+      link.href = q
+        ? `https://www.brickeconomy.com/search?query=${encodeURIComponent(q)}`
+        : "https://www.brickeconomy.com/search";
+    }
+
+    function exportCsv() {
+      if (state.collection.length === 0) {
+        showToast("No sets to export yet", "error");
+        return;
+      }
+      const headers = [
+        "Set Number", "Title", "Theme", "Pieces", "Build Status", "Completeness",
+        "Has Box", "Has Instructions", "Original Retail", "New/Sealed Price",
+        "Used/Opened Price", "Released", "Retired/Status", "Missing Pieces Note", "Notes"
+      ];
+      const csvEscape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = state.collection.map(s => [
+        s.setNum, s.title, s.theme, s.pieces, s.buildStatus, s.completeness,
+        s.hasBox ? "Yes" : "No", s.hasInstructions ? "Yes" : "No",
+        s.retailPrice ?? "", s.sealedPrice ?? "", s.openedPrice ?? "",
+        s.releaseDate, s.retiredDate, s.missingPiecesNote, s.notes
+      ].map(csvEscape).join(","));
+
+      const csvContent = [headers.join(","), ...rows].join("\n");
+      downloadBlob(csvContent, "brickvault-lego-collection.csv", "text/csv;charset=utf-8;");
+      showToast("Exported spreadsheet CSV");
+    }
+
+    function exportJson() {
+      const payload = JSON.stringify({ exportedAt: new Date().toISOString(), collection: state.collection }, null, 2);
+      downloadBlob(payload, "brickvault-backup.json", "application/json");
+      showToast("Downloaded JSON backup");
+    }
+
+    function downloadBlob(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function handleImportJson(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const imported = Array.isArray(parsed) ? parsed : parsed.collection;
+          if (!Array.isArray(imported)) throw new Error("Invalid format");
+          state.collection = imported;
+          state.isSampleState = false;
+          saveState();
+          renderAll();
+          showToast(`Imported ${imported.length} sets from backup`);
+        } catch (err) {
+          showToast("Could not read JSON backup file", "error");
+        }
+        event.target.value = "";
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 8. RENDER ORCHESTRATOR & INITIALIZATION
+    // =========================================================================
+    function renderAll() {
+      renderQuickAddChips();
+      renderKpis();
+      renderCollection();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function init() {
+      loadState();
+      renderAll();
+
+      // Catalog search input
+      const searchInput = document.getElementById("catalogSearchInput");
+      const clearBtn = document.getElementById("btnClearCatalogSearch");
+      searchInput.addEventListener("input", (e) => {
+        const val = e.target.value;
+        clearBtn.classList.toggle("hidden", !val);
+        renderCatalogDropdown(val);
+      });
+      searchInput.addEventListener("focus", (e) => {
+        if (e.target.value.trim()) renderCatalogDropdown(e.target.value);
+      });
+      clearBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        clearBtn.classList.add("hidden");
+        document.getElementById("catalogDropdown").classList.add("hidden");
+        searchInput.focus();
+      });
+
+      // Close catalog dropdown when clicking outside
+      document.addEventListener("click", (e) => {
+        const box = document.getElementById("catalogSearchContainer");
+        if (!box.contains(e.target)) {
+          document.getElementById("catalogDropdown").classList.add("hidden");
+        }
+      });
+
+      // Filters & Sorting
+      document.getElementById("filterCollectionSearch").addEventListener("input", (e) => {
+        state.filters.search = e.target.value;
+        renderCollection();
+        if (window.lucide) lucide.createIcons();
+      });
+      document.getElementById("filterBuildStatus").addEventListener("change", (e) => {
+        state.filters.buildStatus = e.target.value;
+        renderCollection();
+        if (window.lucide) lucide.createIcons();
+      });
+      document.getElementById("filterCondition").addEventListener("change", (e) => {
+        state.filters.condition = e.target.value;
+        renderCollection();
+        if (window.lucide) lucide.createIcons();
+      });
+      document.getElementById("sortCollection").addEventListener("change", (e) => {
+        state.filters.sort = e.target.value;
+        renderCollection();
+        if (window.lucide) lucide.createIcons();
+      });
+
+      // View mode toggle
+      document.getElementById("btnViewTable").addEventListener("click", () => {
+        state.viewMode = "table";
+        renderCollection();
+        if (window.lucide) lucide.createIcons();
+      });
+      document.getElementById("btnViewCards").addEventListener("click", () => {
+        state.viewMode = "cards";
+        renderCollection();
+        if (window.lucide) lucide.createIcons();
+      });
+
+      // Starter data clear button
+      document.getElementById("btnClearSampleData").addEventListener("click", () => {
+        openConfirm(
+          "Clear Starter Sets?",
+          "This removes the 3 pre-loaded sample sets so you can build your own collection from scratch.",
+          () => {
+            state.collection = [];
+            state.isSampleState = false;
+            saveState();
+            renderAll();
+            showToast("Starter sets cleared", "info");
+          }
+        );
+      });
+
+      // Custom set modal
+      document.getElementById("btnOpenCustomModal").addEventListener("click", () => openCustomSetModal());
+      document.getElementById("btnCloseCustomModal").addEventListener("click", closeCustomSetModal);
+      document.getElementById("btnCancelCustomModal").addEventListener("click", closeCustomSetModal);
+      document.getElementById("customSetNum").addEventListener("input", updateCustomLookupLink);
+      document.getElementById("customSetTitle").addEventListener("input", updateCustomLookupLink);
+
+      document.getElementById("customSetForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const setNum = document.getElementById("customSetNum").value.trim();
+        const title = document.getElementById("customSetTitle").value.trim();
+        const pieces = Number(document.getElementById("customSetPieces").value) || 0;
+        if (!setNum || !title) return;
+
+        const retiredText = document.getElementById("customRetiredDate").value.trim() || "Unknown";
+        const newEntry = createCollectionEntry({
+          setNum,
+          title,
+          theme: document.getElementById("customSetTheme").value.trim() || "Custom",
+          pieces,
+          totalMinifigs: Number(document.getElementById("customSetMinifigCount").value) || 0,
+          retailPrice: document.getElementById("customRetailPrice").value,
+          sealedPrice: document.getElementById("customSealedPrice").value,
+          openedPrice: document.getElementById("customOpenedPrice").value,
+          releaseDate: document.getElementById("customReleaseDate").value.trim() || "Unknown",
+          retiredDate: retiredText,
+          isRetired: retiredText.toLowerCase().includes("retired") || /\b20(1\d|2[0-5])\b/.test(retiredText),
+          brickEconomyUrl: `https://www.brickeconomy.com/search?query=${encodeURIComponent(setNum + " " + title)}`,
+          accent: "#2563EB",
+          minifigures: []
+        }, {
+          buildStatus: document.getElementById("customBuildStatus").value,
+          completeness: document.getElementById("customCompleteness").value,
+          hasBox: document.getElementById("customHasBox").checked,
+          hasInstructions: document.getElementById("customHasInstructions").checked
+        });
+
+        state.collection.unshift(newEntry);
+        state.isSampleState = false;
+        saveState();
+        closeCustomSetModal();
+        renderAll();
+        showToast(`Added custom set ${setNum} ${title}`);
+      });
+
+      // Confirm modal buttons
+      document.getElementById("btnConfirmCancel").addEventListener("click", closeConfirm);
+      document.getElementById("btnConfirmOk").addEventListener("click", () => {
+        const cb = state.confirmCallback;
+        closeConfirm();
+        if (cb) cb();
+      });
+
+      // Backdrop click & Escape key closing
+      document.getElementById("detailModal").addEventListener("click", (e) => {
+        if (e.target.id === "detailModal") closeDetailModal();
+      });
+      document.getElementById("customSetModal").addEventListener("click", (e) => {
+        if (e.target.id === "customSetModal") closeCustomSetModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (!document.getElementById("confirmModal").classList.contains("hidden")) closeConfirm();
+          else if (!document.getElementById("customSetModal").classList.contains("hidden")) closeCustomSetModal();
+          else if (!document.getElementById("detailModal").classList.contains("hidden")) closeDetailModal();
+        }
+      });
+
+      // Export & Import
+      document.getElementById("btnExportCsv").addEventListener("click", exportCsv);
+      document.getElementById("btnExportJson").addEventListener("click", exportJson);
+      document.getElementById("inputImportJson").addEventListener("change", handleImportJson);
+
+      // Keep in sync if another view/fullscreen window updates storage
+      window.addEventListener("storage", (e) => {
+        if (e.key === STORAGE_KEY && e.newValue) {
+          const parsed = tryParseSavedPayload(e.newValue);
+          if (parsed) {
+            state.collection = parsed.collection;
+            state.isSampleState = parsed.isSampleState;
+            renderAll();
+          }
+        }
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", init);
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").then((reg) => {
+          reg.update().catch(() => {});
+        }).catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
